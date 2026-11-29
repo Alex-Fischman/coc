@@ -8,7 +8,8 @@ pub struct Var {
 }
 
 impl Var {
-    fn to_str(self, text: &str) -> &str {
+    #[must_use]
+    pub fn to_str(self, text: &str) -> &str {
         if self.is_hole {
             "_"
         } else {
@@ -27,7 +28,7 @@ pub enum Expr {
 }
 
 impl Expr {
-    fn span(&self) -> Span {
+    pub fn span(&self) -> Span {
         match self {
             Expr::Star(span)
             | Expr::Var(Var { span, .. })
@@ -106,14 +107,18 @@ impl ParseState<'_> {
     }
 
     fn push(&mut self, var: Var) {
-        self.vars.push((var.span.to_str(self.text), var.index));
+        if !var.is_hole {
+            self.vars.push((var.span.to_str(self.text), var.index));
+        }
     }
 
     fn pop(&mut self, var: Var) {
-        let Some((_key, index)) = self.vars.pop() else {
-            panic!("bug: nothing to pop")
-        };
-        assert_eq!(index, var.index, "bug: did not pop the right variable");
+        if !var.is_hole {
+            let Some((_key, index)) = self.vars.pop() else {
+                panic!("bug: nothing to pop")
+            };
+            assert_eq!(index, var.index, "bug: did not pop the right variable");
+        }
     }
 
     fn find(&self, span: Span) -> Result<Var> {
@@ -304,6 +309,13 @@ fn test_parse() -> Result<()> {
             is_hole: false,
         }
     }
+    fn hole(lo: usize, hi: usize, index: usize) -> Var {
+        Var {
+            span: Span { lo, hi },
+            index,
+            is_hole: true,
+        }
+    }
     fn star(lo: usize, hi: usize) -> Expr {
         Expr::Star(Span { lo, hi })
     }
@@ -312,6 +324,13 @@ fn test_parse() -> Result<()> {
             span: Span { lo, hi },
             index,
             is_hole: false,
+        })
+    }
+    fn ehole(lo: usize, hi: usize, index: usize) -> Expr {
+        Expr::Var(Var {
+            span: Span { lo, hi },
+            index,
+            is_hole: true,
         })
     }
     fn app((lo, hi): (usize, usize), f: Expr, x: Expr) -> Expr {
@@ -379,6 +398,24 @@ fn test_parse() -> Result<()> {
             lambda((12, 24), var(13, 14, 1), evar(17, 18, 0), evar(23, 24, 1)),
         ),
     )?;
+    run_test_expr(
+        "((T:*) T => T)",
+        &forall(
+            (0, 14),
+            var(2, 3, 0),
+            star(4, 5),
+            forall((7, 13), hole(7, 8, 1), evar(7, 8, 0), evar(12, 13, 0)),
+        ),
+    )?;
+    run_test_expr(
+        "((T:*) x -> x)",
+        &lambda(
+            (0, 14),
+            var(2, 3, 0),
+            star(4, 5),
+            lambda((7, 13), var(7, 8, 1), ehole(7, 8, 2), evar(12, 13, 1)),
+        ),
+    )?;
 
     run_test_actions(
         "define x : * = *
@@ -393,6 +430,44 @@ fn test_parse() -> Result<()> {
                 forall((41, 55), var(43, 44, 2), star(47, 48), evar(53, 54, 2)),
             ),
             assert((65, 75), evar(72, 73, 0), evar(74, 75, 1)),
+        ],
+    )?;
+    run_test_actions(
+        "define Unit : *    = ((T:*) T => T)
+         define unit : Unit = ((T:*) x -> x)
+         assert unit (unit Unit unit)",
+        &[
+            define(
+                (0, 35),
+                var(7, 11, 0),
+                star(14, 15),
+                forall(
+                    (21, 35),
+                    var(23, 24, 1),
+                    star(25, 26),
+                    forall((28, 34), hole(28, 29, 2), evar(28, 29, 1), evar(33, 34, 1)),
+                ),
+            ),
+            define(
+                (45, 80),
+                var(52, 56, 3),
+                evar(59, 63, 0),
+                lambda(
+                    (66, 80),
+                    var(68, 69, 4),
+                    star(70, 71),
+                    lambda((73, 79), var(73, 74, 5), ehole(73, 74, 6), evar(78, 79, 5)),
+                ),
+            ),
+            assert(
+                (90, 118),
+                evar(97, 101, 3),
+                app(
+                    (102, 118),
+                    app((103, 112), evar(103, 107, 3), evar(108, 112, 0)),
+                    evar(113, 117, 3),
+                ),
+            ),
         ],
     )?;
 

@@ -7,7 +7,6 @@ pub enum Sexp {
 }
 
 impl Sexp {
-    #[must_use]
     pub fn span(&self) -> Span {
         match self {
             Sexp::Atom(span) | Sexp::List(span, ..) => *span,

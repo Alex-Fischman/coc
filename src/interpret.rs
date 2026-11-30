@@ -3,7 +3,7 @@ use crate::*;
 #[derive(Clone)]
 struct InterpretState<'a> {
     text: &'a str,
-    context: Vec<(usize, Option<Expr>, Expr)>,
+    context: Vec<(usize, Expr)>,
     unified: Vec<(usize, usize)>,
 }
 
@@ -30,30 +30,19 @@ impl InterpretState<'_> {
         self.context.is_empty() && self.unified.is_empty()
     }
 
-    fn push(&mut self, var: Var, val: Option<Expr>, typ: Expr) {
-        self.context.push((var.index, val, typ));
+    fn push(&mut self, var: Var, typ: Expr) {
+        self.context.push((var.index, typ));
     }
 
     fn pop(&mut self, var: Var) {
-        let Some((key, _val, _typ)) = self.context.pop() else {
+        let Some((key, _typ)) = self.context.pop() else {
             panic!("bug: nothing to pop")
         };
         assert_eq!(key, var.index, "bug: did not pop the right variable");
     }
 
-    fn find_value(&self, var: Var) -> Result<Option<Expr>> {
-        for (key, val, _typ) in self.context.iter().rev() {
-            if var.index == *key {
-                return Ok(val.clone());
-            }
-        }
-        let span = var.span;
-        let var = var.to_str(self.text);
-        err!(self.text, span, "could not find value for {var}")
-    }
-
     fn find_type(&self, var: Var) -> Result<Expr> {
-        for (key, _val, typ) in self.context.iter().rev() {
+        for (key, typ) in self.context.iter().rev() {
             if var.index == *key {
                 return Ok(typ.clone());
             }
@@ -137,14 +126,29 @@ impl Expr {
             }
         }
     }
+}
 
+impl Action {
+    fn substitute(&self, from: Var, to: &Expr) -> Action {
+        match self {
+            Action::Define(span, var, typ, val) => Action::Define(
+                *span,
+                *var,
+                typ.substitute(from, to),
+                val.substitute(from, to),
+            ),
+            Action::Assert(span, x, y) => {
+                Action::Assert(*span, x.substitute(from, to), y.substitute(from, to))
+            }
+        }
+    }
+}
+
+impl Expr {
     fn beta_reduce(&self, state: &mut InterpretState) -> Result<Expr> {
         Ok(match self {
             Expr::Star(span) => Expr::Star(*span),
-            Expr::Var(var) => match state.find_value(*var)? {
-                None => Expr::Var(*var),
-                Some(val) => val,
-            },
+            Expr::Var(var) => Expr::Var(*var),
             Expr::App(span, f, x) => {
                 let f = f.beta_reduce(state)?;
                 let x = x.beta_reduce(state)?;
@@ -156,14 +160,14 @@ impl Expr {
             }
             Expr::Lambda(span, var, arg, ret) => {
                 let arg = arg.beta_reduce(state)?;
-                state.push(*var, None, arg.clone());
+                state.push(*var, arg.clone());
                 let ret = ret.beta_reduce(state)?;
                 state.pop(*var);
                 Expr::Lambda(*span, *var, Box::new(arg), Box::new(ret))
             }
             Expr::Forall(span, var, arg, ret) => {
                 let arg = arg.beta_reduce(state)?;
-                state.push(*var, None, arg.clone());
+                state.push(*var, arg.clone());
                 let ret = ret.beta_reduce(state)?;
                 state.pop(*var);
                 Expr::Forall(*span, *var, Box::new(arg), Box::new(ret))
@@ -223,13 +227,13 @@ impl Expr {
                 }
             }
             Expr::Lambda(span, var, arg, ret) => {
-                state.push(var, None, *arg.clone());
+                state.push(var, *arg.clone());
                 let ret_type = ret.infer_type(state)?;
                 state.pop(var);
                 Expr::Forall(span, var, arg, Box::new(ret_type))
             }
             Expr::Forall(_, var, arg, ret) => {
-                state.push(var, None, *arg);
+                state.push(var, *arg);
                 let ret_type = ret.infer_type(state)?;
                 state.pop(var);
                 ret_type
@@ -392,15 +396,20 @@ fn test_typecheck() -> Result<()> {
 pub fn run(text: &str) -> Result<()> {
     println!();
 
-    let mut state = InterpretState::new(text);
-    for action in parse_actions(text)? {
+    let mut defined = Vec::new();
+    for mut action in parse_actions(text)? {
+        for (key, val) in &defined {
+            action = action.substitute(*key, val);
+        }
+
+        let mut state = InterpretState::new(text);
         match action {
             Action::Define(_span, var, typ, val) => {
                 let typ = typ.beta_reduce(&mut state)?;
                 let val = val.fill_holes_using_type(&typ).beta_reduce(&mut state)?;
                 val.infer_type(&mut state)?
                     .is_alpha_equivalent_to(&typ, &mut state)?;
-                state.push(var, Some(val), typ);
+                defined.push((var, val));
             }
             Action::Assert(_span, x, y) => {
                 let x = x.beta_reduce(&mut state)?;

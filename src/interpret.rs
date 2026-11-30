@@ -158,16 +158,18 @@ impl Expr {
                     Expr::App(*span, Box::new(f), Box::new(x))
                 }
             }
-            Expr::Lambda(span, var, arg, ret) => {
-                let arg = arg.beta_reduce()?;
-                let ret = ret.beta_reduce()?;
-                Expr::Lambda(*span, *var, Box::new(arg), Box::new(ret))
-            }
-            Expr::Forall(span, var, arg, ret) => {
-                let arg = arg.beta_reduce()?;
-                let ret = ret.beta_reduce()?;
-                Expr::Forall(*span, *var, Box::new(arg), Box::new(ret))
-            }
+            Expr::Lambda(span, var, arg, ret) => Expr::Lambda(
+                *span,
+                *var,
+                Box::new(arg.beta_reduce()?),
+                Box::new(ret.beta_reduce()?),
+            ),
+            Expr::Forall(span, var, arg, ret) => Expr::Forall(
+                *span,
+                *var,
+                Box::new(arg.beta_reduce()?),
+                Box::new(ret.beta_reduce()?),
+            ),
         })
     }
 

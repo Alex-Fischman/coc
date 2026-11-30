@@ -1,25 +1,26 @@
-define Null: ((A:*) => A)
+define Null : * = ((A:*) => A)
 
-define Unit: ((A:*) (_:A) => A)
-define unit: ((A:*) (a:A) -> a)
+define Unit : *    = ((A:*) A => A)
+define unit : Unit = ((A:*) a -> a)
+assert unit (unit Unit unit)
 
-define Bool:  ((A:*) (_:A) (_:A) => A)
-define false: ((A:*) (a:A) (_:A) -> a)
-define true:  ((A:*) (_:A) (b:A) -> b)
+define Bool  : *    = ((A:*) A A => A)
+define true  : Bool = ((A:*) a _ -> a)
+define false : Bool = ((A:*) _ b -> b)
 
-define not: ((a:Bool)          -> a Bool true false)
-define and: ((a:Bool) (b:Bool) -> a Bool false b)
-define or:  ((a:Bool) (b:Bool) -> a Bool b true)
+define not : (Bool      => Bool) = (a   -> a Bool false true)
+define and : (Bool Bool => Bool) = (a b -> a Bool b false)
+define or  : (Bool Bool => Bool) = (a b -> a Bool true b)
 
 assert (and true (or false true)) true
 
-define Nat: ((A:*) (_:A) (_:((_:A) => A)) => A)
-define 0:   ((A:*) (0:A) (_:((_:A) => A)) -> 0)
-define 1:   ((A:*) (0:A) (1:((_:A) => A)) -> 1 0)
-define 2:   ((A:*) (0:A) (1:((_:A) => A)) -> 1 (1 0))
-define 3:   ((A:*) (0:A) (1:((_:A) => A)) -> 1 (1 (1 0)))
+define Nat : *   = ((A:*) A (A => A) => A)
+define 0   : Nat = ((A:*) 0 _        -> 0)
+define 1   : Nat = ((A:*) 0 1        -> 1 0)
+define 2   : Nat = ((A:*) 0 1        -> 1 (1 0))
+define 3   : Nat = ((A:*) 0 1        -> 1 (1 (1 0)))
 
-define zero: 0
-define succ: ((n:Nat) (A:*) (0:A) (1:((_:A) => A)) -> n A (1 0) 1)
+define zero : Nat          = 0
+define succ : (Nat => Nat) = (n A 0 1 -> n A (1 0) 1)
 
 assert 3 (succ (succ (succ zero)))

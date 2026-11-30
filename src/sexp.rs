@@ -68,11 +68,11 @@ fn test_sexpify() -> Result<()> {
     run_test("()", &[list((0, 2), vec![])])?;
     assert_eq!(
         run_test("(", &[]),
-        Err(String::from("error at 1:1: unclosed open paren\n("))
+        Err(String::from("error at 1:1: unclosed open paren\n\n("))
     );
     assert_eq!(
         run_test(")", &[]),
-        Err(String::from("error at 1:1: extra close paren\n)"))
+        Err(String::from("error at 1:1: extra close paren\n\n)"))
     );
     run_test(
         "(a)(b()c(d(e(f)g)h)i)j lm",

@@ -18,6 +18,7 @@ impl Var {
     }
 }
 
+#[must_use]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
     Star(Span),

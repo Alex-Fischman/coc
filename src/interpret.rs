@@ -1,5 +1,65 @@
 use crate::*;
 
+impl Expr {
+    fn substitute(&self, from: Var, to: &Expr) -> Expr {
+        match self {
+            Expr::Star(span) => Expr::Star(*span),
+            Expr::Var(var) => {
+                if var.index == from.index {
+                    to.clone()
+                } else {
+                    Expr::Var(*var)
+                }
+            }
+            Expr::App(span, f, x) => Expr::App(
+                *span,
+                Box::new(f.substitute(from, to)),
+                Box::new(x.substitute(from, to)),
+            ),
+            Expr::Lambda(span, var, arg, ret) => {
+                if var.index == from.index {
+                    Expr::Lambda(*span, *var, arg.clone(), ret.clone())
+                } else {
+                    Expr::Lambda(
+                        *span,
+                        *var,
+                        Box::new(arg.substitute(from, to)),
+                        Box::new(ret.substitute(from, to)),
+                    )
+                }
+            }
+            Expr::Forall(span, var, arg, ret) => {
+                if var.index == from.index {
+                    Expr::Forall(*span, *var, arg.clone(), ret.clone())
+                } else {
+                    Expr::Forall(
+                        *span,
+                        *var,
+                        Box::new(arg.substitute(from, to)),
+                        Box::new(ret.substitute(from, to)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+impl Action {
+    fn substitute(&self, from: Var, to: &Expr) -> Action {
+        match self {
+            Action::Define(span, var, typ, val) => Action::Define(
+                *span,
+                *var,
+                typ.substitute(from, to),
+                val.substitute(from, to),
+            ),
+            Action::Assert(span, x, y) => {
+                Action::Assert(*span, x.substitute(from, to), y.substitute(from, to))
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 struct InterpretState<'a> {
     text: &'a str,
@@ -81,66 +141,6 @@ impl InterpretState<'_> {
             }
         }
         false
-    }
-}
-
-impl Expr {
-    fn substitute(&self, from: Var, to: &Expr) -> Expr {
-        match self {
-            Expr::Star(span) => Expr::Star(*span),
-            Expr::Var(var) => {
-                if var.index == from.index {
-                    to.clone()
-                } else {
-                    Expr::Var(*var)
-                }
-            }
-            Expr::App(span, f, x) => Expr::App(
-                *span,
-                Box::new(f.substitute(from, to)),
-                Box::new(x.substitute(from, to)),
-            ),
-            Expr::Lambda(span, var, arg, ret) => {
-                if var.index == from.index {
-                    Expr::Lambda(*span, *var, arg.clone(), ret.clone())
-                } else {
-                    Expr::Lambda(
-                        *span,
-                        *var,
-                        Box::new(arg.substitute(from, to)),
-                        Box::new(ret.substitute(from, to)),
-                    )
-                }
-            }
-            Expr::Forall(span, var, arg, ret) => {
-                if var.index == from.index {
-                    Expr::Forall(*span, *var, arg.clone(), ret.clone())
-                } else {
-                    Expr::Forall(
-                        *span,
-                        *var,
-                        Box::new(arg.substitute(from, to)),
-                        Box::new(ret.substitute(from, to)),
-                    )
-                }
-            }
-        }
-    }
-}
-
-impl Action {
-    fn substitute(&self, from: Var, to: &Expr) -> Action {
-        match self {
-            Action::Define(span, var, typ, val) => Action::Define(
-                *span,
-                *var,
-                typ.substitute(from, to),
-                val.substitute(from, to),
-            ),
-            Action::Assert(span, x, y) => {
-                Action::Assert(*span, x.substitute(from, to), y.substitute(from, to))
-            }
-        }
     }
 }
 

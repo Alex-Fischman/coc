@@ -112,11 +112,11 @@ impl Unification<'_> {
         }
     }
 
-    fn push_unified(&mut self, lhs_var: Var, rhs_var: Var) {
+    fn push(&mut self, lhs_var: Var, rhs_var: Var) {
         self.unified.push((lhs_var.index, rhs_var.index));
     }
 
-    fn pop_unified(&mut self, lhs_var: Var, rhs_var: Var) {
+    fn pop(&mut self, lhs_var: Var, rhs_var: Var) {
         let Some((lhs_key, rhs_key)) = self.unified.pop() else {
             panic!("bug: nothing to pop")
         };
@@ -130,7 +130,7 @@ impl Unification<'_> {
         );
     }
 
-    fn find_unified(&self, lhs_var: Var, rhs_var: Var) -> bool {
+    fn find(&self, lhs_var: Var, rhs_var: Var) -> bool {
         for (lhs_key, rhs_key) in self.unified.iter().rev() {
             let lhs = lhs_var.index == *lhs_key;
             let rhs = rhs_var.index == *rhs_key;
@@ -152,7 +152,7 @@ impl Expr {
             (Expr::Var(Var { is_hole: true, .. }), _) => {}
             (_, Expr::Var(Var { is_hole: true, .. })) => {}
             (Expr::Var(lhs_var), Expr::Var(rhs_var)) if lhs_var.index == rhs_var.index => {}
-            (Expr::Var(lhs_var), Expr::Var(rhs_var)) if state.find_unified(*lhs_var, *rhs_var) => {}
+            (Expr::Var(lhs_var), Expr::Var(rhs_var)) if state.find(*lhs_var, *rhs_var) => {}
 
             (Expr::App(_, lhs_f, lhs_x), Expr::App(_, rhs_f, rhs_x)) => {
                 lhs_f.is_alpha_equivalent_to(rhs_f, state)?;
@@ -168,9 +168,9 @@ impl Expr {
                 Expr::Forall(_, rhs_var, rhs_arg, rhs_ret),
             ) => {
                 lhs_arg.is_alpha_equivalent_to(rhs_arg, state)?;
-                state.push_unified(*lhs_var, *rhs_var);
+                state.push(*lhs_var, *rhs_var);
                 lhs_ret.is_alpha_equivalent_to(rhs_ret, state)?;
-                state.pop_unified(*lhs_var, *rhs_var);
+                state.pop(*lhs_var, *rhs_var);
             }
 
             (lhs, rhs) => {
@@ -216,7 +216,7 @@ impl Context<'_> {
         assert_eq!(key, var.index, "bug: did not pop the right variable");
     }
 
-    fn find_type(&self, var: Var) -> Result<Expr> {
+    fn find(&self, var: Var) -> Result<Expr> {
         for (key, typ) in self.context.iter().rev() {
             if var.index == *key {
                 return Ok(typ.clone());
@@ -232,7 +232,7 @@ impl Expr {
     fn infer_type(&self, state: &mut Context) -> Result<Expr> {
         Ok(match self.beta_reduce()? {
             Expr::Star(span) => return err!(state.text, span, "no type for *"),
-            Expr::Var(var) => state.find_type(var)?,
+            Expr::Var(var) => state.find(var)?,
             Expr::App(span, f, x) => {
                 let f_type = f.infer_type(state)?;
                 let x_type = x.clone().infer_type(state)?;

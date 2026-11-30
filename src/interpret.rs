@@ -145,31 +145,27 @@ impl InterpretState<'_> {
 }
 
 impl Expr {
-    fn beta_reduce(&self, state: &mut InterpretState) -> Result<Expr> {
+    fn beta_reduce(&self) -> Result<Expr> {
         Ok(match self {
             Expr::Star(span) => Expr::Star(*span),
             Expr::Var(var) => Expr::Var(*var),
             Expr::App(span, f, x) => {
-                let f = f.beta_reduce(state)?;
-                let x = x.beta_reduce(state)?;
+                let f = f.beta_reduce()?;
+                let x = x.beta_reduce()?;
                 if let Expr::Lambda(_, var, _arg, ret) = f {
-                    ret.substitute(var, &x).beta_reduce(state)?
+                    ret.substitute(var, &x).beta_reduce()?
                 } else {
                     Expr::App(*span, Box::new(f), Box::new(x))
                 }
             }
             Expr::Lambda(span, var, arg, ret) => {
-                let arg = arg.beta_reduce(state)?;
-                state.push(*var, arg.clone());
-                let ret = ret.beta_reduce(state)?;
-                state.pop(*var);
+                let arg = arg.beta_reduce()?;
+                let ret = ret.beta_reduce()?;
                 Expr::Lambda(*span, *var, Box::new(arg), Box::new(ret))
             }
             Expr::Forall(span, var, arg, ret) => {
-                let arg = arg.beta_reduce(state)?;
-                state.push(*var, arg.clone());
-                let ret = ret.beta_reduce(state)?;
-                state.pop(*var);
+                let arg = arg.beta_reduce()?;
+                let ret = ret.beta_reduce()?;
                 Expr::Forall(*span, *var, Box::new(arg), Box::new(ret))
             }
         })
@@ -213,7 +209,7 @@ impl Expr {
     }
 
     fn infer_type(&self, state: &mut InterpretState) -> Result<Expr> {
-        Ok(match self.beta_reduce(state)? {
+        Ok(match self.beta_reduce()? {
             Expr::Star(span) => return err!(state.text, span, "no type for *"),
             Expr::Var(var) => state.find_type(var)?,
             Expr::App(span, f, x) => {
@@ -221,7 +217,7 @@ impl Expr {
                 let x_type = x.clone().infer_type(state)?;
                 if let Expr::Forall(_, var, arg, ret) = f_type {
                     arg.is_alpha_equivalent_to(&x_type, state)?;
-                    ret.substitute(var, &x).beta_reduce(state)?
+                    ret.substitute(var, &x).beta_reduce()?
                 } else {
                     Expr::App(span, Box::new(f_type), Box::new(x_type))
                 }
@@ -351,7 +347,7 @@ fn test_typecheck() -> Result<()> {
 
         let actual_expr = actual_expr
             .fill_holes_using_type(&expected_type)
-            .beta_reduce(&mut state)?;
+            .beta_reduce()?;
         let actual_type = actual_expr.clone().infer_type(&mut state)?;
 
         actual_expr.is_alpha_equivalent_to(&expected_expr, &mut state)?;
@@ -405,15 +401,15 @@ pub fn run(text: &str) -> Result<()> {
         let mut state = InterpretState::new(text);
         match action {
             Action::Define(_span, var, typ, val) => {
-                let typ = typ.beta_reduce(&mut state)?;
-                let val = val.fill_holes_using_type(&typ).beta_reduce(&mut state)?;
+                let typ = typ.beta_reduce()?;
+                let val = val.fill_holes_using_type(&typ).beta_reduce()?;
                 val.infer_type(&mut state)?
                     .is_alpha_equivalent_to(&typ, &mut state)?;
                 defined.push((var, val));
             }
             Action::Assert(_span, x, y) => {
-                let x = x.beta_reduce(&mut state)?;
-                let y = y.beta_reduce(&mut state)?;
+                let x = x.beta_reduce()?;
+                let y = y.beta_reduce()?;
                 let x_type = x.clone().infer_type(&mut state)?;
                 let y_type = y.clone().infer_type(&mut state)?;
                 x_type.is_alpha_equivalent_to(&y_type, &mut state)?;

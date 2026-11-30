@@ -60,56 +60,56 @@ impl Action {
     }
 }
 
+impl Expr {
+    fn beta_reduce(&self) -> Result<Expr> {
+        Ok(match self {
+            Expr::Star(span) => Expr::Star(*span),
+            Expr::Var(var) => Expr::Var(*var),
+            Expr::App(span, f, x) => {
+                let f = f.beta_reduce()?;
+                let x = x.beta_reduce()?;
+                if let Expr::Lambda(_, var, _arg, ret) = f {
+                    ret.substitute(var, &x).beta_reduce()?
+                } else {
+                    Expr::App(*span, Box::new(f), Box::new(x))
+                }
+            }
+            Expr::Lambda(span, var, arg, ret) => Expr::Lambda(
+                *span,
+                *var,
+                Box::new(arg.beta_reduce()?),
+                Box::new(ret.beta_reduce()?),
+            ),
+            Expr::Forall(span, var, arg, ret) => Expr::Forall(
+                *span,
+                *var,
+                Box::new(arg.beta_reduce()?),
+                Box::new(ret.beta_reduce()?),
+            ),
+        })
+    }
+}
+
 #[derive(Clone)]
-struct InterpretState<'a> {
+struct Unification<'a> {
     text: &'a str,
-    context: Vec<(usize, Expr)>,
     unified: Vec<(usize, usize)>,
 }
 
-impl std::fmt::Debug for InterpretState<'_> {
+impl std::fmt::Debug for Unification<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.debug_struct("InterpretState")
-            .field("context", &self.context)
+        f.debug_struct("Unification")
             .field("unified", &self.unified)
             .finish()
     }
 }
 
-impl InterpretState<'_> {
-    fn new(text: &str) -> InterpretState<'_> {
-        InterpretState {
+impl Unification<'_> {
+    fn new(text: &str) -> Unification<'_> {
+        Unification {
             text,
-            context: Vec::new(),
             unified: Vec::new(),
         }
-    }
-
-    #[cfg(test)]
-    fn is_empty(&self) -> bool {
-        self.context.is_empty() && self.unified.is_empty()
-    }
-
-    fn push(&mut self, var: Var, typ: Expr) {
-        self.context.push((var.index, typ));
-    }
-
-    fn pop(&mut self, var: Var) {
-        let Some((key, _typ)) = self.context.pop() else {
-            panic!("bug: nothing to pop")
-        };
-        assert_eq!(key, var.index, "bug: did not pop the right variable");
-    }
-
-    fn find_type(&self, var: Var) -> Result<Expr> {
-        for (key, typ) in self.context.iter().rev() {
-            if var.index == *key {
-                return Ok(typ.clone());
-            }
-        }
-        let span = var.span;
-        let var = var.to_str(self.text);
-        err!(self.text, span, "could not find type for {var}")
     }
 
     fn push_unified(&mut self, lhs_var: Var, rhs_var: Var) {
@@ -145,35 +145,7 @@ impl InterpretState<'_> {
 }
 
 impl Expr {
-    fn beta_reduce(&self) -> Result<Expr> {
-        Ok(match self {
-            Expr::Star(span) => Expr::Star(*span),
-            Expr::Var(var) => Expr::Var(*var),
-            Expr::App(span, f, x) => {
-                let f = f.beta_reduce()?;
-                let x = x.beta_reduce()?;
-                if let Expr::Lambda(_, var, _arg, ret) = f {
-                    ret.substitute(var, &x).beta_reduce()?
-                } else {
-                    Expr::App(*span, Box::new(f), Box::new(x))
-                }
-            }
-            Expr::Lambda(span, var, arg, ret) => Expr::Lambda(
-                *span,
-                *var,
-                Box::new(arg.beta_reduce()?),
-                Box::new(ret.beta_reduce()?),
-            ),
-            Expr::Forall(span, var, arg, ret) => Expr::Forall(
-                *span,
-                *var,
-                Box::new(arg.beta_reduce()?),
-                Box::new(ret.beta_reduce()?),
-            ),
-        })
-    }
-
-    fn is_alpha_equivalent_to(&self, other: &Expr, state: &mut InterpretState) -> Result<()> {
+    fn is_alpha_equivalent_to(&self, other: &Expr, state: &mut Unification) -> Result<()> {
         Ok(match (self, other) {
             (Expr::Star(_), Expr::Star(_)) => {}
 
@@ -209,8 +181,55 @@ impl Expr {
             }
         })
     }
+}
 
-    fn infer_type(&self, state: &mut InterpretState) -> Result<Expr> {
+#[derive(Clone)]
+struct Context<'a> {
+    text: &'a str,
+    context: Vec<(usize, Expr)>,
+}
+
+impl std::fmt::Debug for Context<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.debug_struct("Context")
+            .field("context", &self.context)
+            .finish()
+    }
+}
+
+impl Context<'_> {
+    fn new(text: &str) -> Context<'_> {
+        Context {
+            text,
+            context: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, var: Var, typ: Expr) {
+        self.context.push((var.index, typ));
+    }
+
+    fn pop(&mut self, var: Var) {
+        let Some((key, _typ)) = self.context.pop() else {
+            panic!("bug: nothing to pop")
+        };
+        assert_eq!(key, var.index, "bug: did not pop the right variable");
+    }
+
+    fn find_type(&self, var: Var) -> Result<Expr> {
+        for (key, typ) in self.context.iter().rev() {
+            if var.index == *key {
+                return Ok(typ.clone());
+            }
+        }
+        let span = var.span;
+        let var = var.to_str(self.text);
+        err!(self.text, span, "could not find type for {var}")
+    }
+}
+
+impl Expr {
+    fn infer_type(&self, state: &mut Context) -> Result<Expr> {
         Ok(match self.beta_reduce()? {
             Expr::Star(span) => return err!(state.text, span, "no type for *"),
             Expr::Var(var) => state.find_type(var)?,
@@ -218,7 +237,7 @@ impl Expr {
                 let f_type = f.infer_type(state)?;
                 let x_type = x.clone().infer_type(state)?;
                 if let Expr::Forall(_, var, arg, ret) = f_type {
-                    arg.is_alpha_equivalent_to(&x_type, state)?;
+                    arg.is_alpha_equivalent_to(&x_type, &mut Unification::new(state.text))?;
                     ret.substitute(var, &x).beta_reduce()?
                 } else {
                     Expr::App(span, Box::new(f_type), Box::new(x_type))
@@ -345,21 +364,15 @@ fn test_typecheck() -> Result<()> {
         let expected_expr = str_to_expr(expected_expr)?;
         let expected_type = str_to_expr(expected_type)?;
 
-        let mut state = InterpretState::new(text);
-
         let actual_expr = actual_expr
             .fill_holes_using_type(&expected_type)
             .beta_reduce()?;
-        let actual_type = actual_expr.clone().infer_type(&mut state)?;
+        let actual_type = actual_expr.clone().infer_type(&mut Context::new(text))?;
 
-        actual_expr.is_alpha_equivalent_to(&expected_expr, &mut state)?;
-        actual_type.is_alpha_equivalent_to(&expected_type, &mut state)?;
+        actual_expr.is_alpha_equivalent_to(&expected_expr, &mut Unification::new(text))?;
+        actual_type.is_alpha_equivalent_to(&expected_type, &mut Unification::new(text))?;
 
-        if state.is_empty() {
-            Ok(())
-        } else {
-            panic!("state not empty: {state:#?}")
-        }
+        Ok(())
     }
 
     assert_eq!(
@@ -400,13 +413,13 @@ pub fn run(text: &str) -> Result<()> {
             action = action.substitute(*key, val);
         }
 
-        let mut state = InterpretState::new(text);
+        let mut state = Context::new(text);
         match action {
             Action::Define(_span, var, typ, val) => {
                 let typ = typ.beta_reduce()?;
                 let val = val.fill_holes_using_type(&typ).beta_reduce()?;
                 val.infer_type(&mut state)?
-                    .is_alpha_equivalent_to(&typ, &mut state)?;
+                    .is_alpha_equivalent_to(&typ, &mut Unification::new(text))?;
                 defined.push((var, val));
             }
             Action::Assert(_span, x, y) => {
@@ -414,8 +427,8 @@ pub fn run(text: &str) -> Result<()> {
                 let y = y.beta_reduce()?;
                 let x_type = x.clone().infer_type(&mut state)?;
                 let y_type = y.clone().infer_type(&mut state)?;
-                x_type.is_alpha_equivalent_to(&y_type, &mut state)?;
-                x.is_alpha_equivalent_to(&y, &mut state)?;
+                x_type.is_alpha_equivalent_to(&y_type, &mut Unification::new(text))?;
+                x.is_alpha_equivalent_to(&y, &mut Unification::new(text))?;
             }
         }
     }

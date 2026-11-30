@@ -96,6 +96,48 @@ impl InterpretState<'_> {
 }
 
 impl Expr {
+    fn substitute(&self, from: Var, to: &Expr) -> Expr {
+        match self {
+            Expr::Star(span) => Expr::Star(*span),
+            Expr::Var(var) => {
+                if var.index == from.index {
+                    to.clone()
+                } else {
+                    Expr::Var(*var)
+                }
+            }
+            Expr::App(span, f, x) => Expr::App(
+                *span,
+                Box::new(f.substitute(from, to)),
+                Box::new(x.substitute(from, to)),
+            ),
+            Expr::Lambda(span, var, arg, ret) => {
+                if var.index == from.index {
+                    Expr::Lambda(*span, *var, arg.clone(), ret.clone())
+                } else {
+                    Expr::Lambda(
+                        *span,
+                        *var,
+                        Box::new(arg.substitute(from, to)),
+                        Box::new(ret.substitute(from, to)),
+                    )
+                }
+            }
+            Expr::Forall(span, var, arg, ret) => {
+                if var.index == from.index {
+                    Expr::Forall(*span, *var, arg.clone(), ret.clone())
+                } else {
+                    Expr::Forall(
+                        *span,
+                        *var,
+                        Box::new(arg.substitute(from, to)),
+                        Box::new(ret.substitute(from, to)),
+                    )
+                }
+            }
+        }
+    }
+
     fn beta_reduce(&self, state: &mut InterpretState) -> Result<Expr> {
         Ok(match self {
             Expr::Star(span) => Expr::Star(*span),
@@ -106,11 +148,8 @@ impl Expr {
             Expr::App(span, f, x) => {
                 let f = f.beta_reduce(state)?;
                 let x = x.beta_reduce(state)?;
-                if let Expr::Lambda(_, var, arg, ret) = f {
-                    state.push(var, Some(x), *arg);
-                    let ret = ret.beta_reduce(state)?;
-                    state.pop(var);
-                    ret
+                if let Expr::Lambda(_, var, _arg, ret) = f {
+                    ret.substitute(var, &x).beta_reduce(state)?
                 } else {
                     Expr::App(*span, Box::new(f), Box::new(x))
                 }
@@ -178,10 +217,7 @@ impl Expr {
                 let x_type = x.clone().infer_type(state)?;
                 if let Expr::Forall(_, var, arg, ret) = f_type {
                     arg.is_alpha_equivalent_to(&x_type, state)?;
-                    state.push(var, Some(*x), *arg);
-                    let ret = ret.beta_reduce(state)?;
-                    state.pop(var);
-                    ret
+                    ret.substitute(var, &x).beta_reduce(state)?
                 } else {
                     Expr::App(span, Box::new(f_type), Box::new(x_type))
                 }
@@ -199,48 +235,6 @@ impl Expr {
                 ret_type
             }
         })
-    }
-
-    fn substitute(&self, from: Var, to: &Expr) -> Expr {
-        match self {
-            Expr::Star(span) => Expr::Star(*span),
-            Expr::Var(var) => {
-                if var.index == from.index {
-                    to.clone()
-                } else {
-                    Expr::Var(*var)
-                }
-            }
-            Expr::App(span, f, x) => Expr::App(
-                *span,
-                Box::new(f.substitute(from, to)),
-                Box::new(x.substitute(from, to)),
-            ),
-            Expr::Lambda(span, var, arg, ret) => {
-                if var.index == from.index {
-                    Expr::Lambda(*span, *var, arg.clone(), ret.clone())
-                } else {
-                    Expr::Lambda(
-                        *span,
-                        *var,
-                        Box::new(arg.substitute(from, to)),
-                        Box::new(ret.substitute(from, to)),
-                    )
-                }
-            }
-            Expr::Forall(span, var, arg, ret) => {
-                if var.index == from.index {
-                    Expr::Forall(*span, *var, arg.clone(), ret.clone())
-                } else {
-                    Expr::Forall(
-                        *span,
-                        *var,
-                        Box::new(arg.substitute(from, to)),
-                        Box::new(ret.substitute(from, to)),
-                    )
-                }
-            }
-        }
     }
 
     fn fill_holes_using_value(self, declared_value: &Expr) -> Expr {

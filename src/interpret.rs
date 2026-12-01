@@ -90,73 +90,16 @@ impl Expr {
     }
 }
 
-#[derive(Clone)]
-struct Unification<'a> {
-    text: &'a str,
-    unified: Vec<(usize, usize)>,
-}
-
-impl std::fmt::Debug for Unification<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.debug_struct("Unification")
-            .field("unified", &self.unified)
-            .finish()
-    }
-}
-
-impl Unification<'_> {
-    fn new(text: &str) -> Unification<'_> {
-        Unification {
-            text,
-            unified: Vec::new(),
-        }
-    }
-
-    fn push(&mut self, lhs_var: Var, rhs_var: Var) {
-        self.unified.push((lhs_var.index, rhs_var.index));
-    }
-
-    fn pop(&mut self, lhs_var: Var, rhs_var: Var) {
-        let Some((lhs_key, rhs_key)) = self.unified.pop() else {
-            panic!("bug: nothing to pop")
-        };
-        assert_eq!(
-            lhs_key, lhs_var.index,
-            "bug: did not pop the right variable"
-        );
-        assert_eq!(
-            rhs_key, rhs_var.index,
-            "bug: did not pop the right variable"
-        );
-    }
-
-    fn find(&self, lhs_var: Var, rhs_var: Var) -> bool {
-        for (lhs_key, rhs_key) in self.unified.iter().rev() {
-            let lhs = lhs_var.index == *lhs_key;
-            let rhs = rhs_var.index == *rhs_key;
-            match (lhs, rhs) {
-                (true, true) => return true,
-                (false, true) | (true, false) => break,
-                (false, false) => {}
-            }
-        }
-        false
-    }
-}
-
 impl Expr {
-    fn is_alpha_equivalent_to_(&self, other: &Expr, state: &mut Unification) -> Result<()> {
+    fn is_alpha_equivalent_to(&self, other: &Expr, text: &str) -> Result<()> {
         Ok(match (self, other) {
             (Expr::Star(_), Expr::Star(_)) => {}
 
-            (Expr::Var(Var { is_hole: true, .. }), _) => {}
-            (_, Expr::Var(Var { is_hole: true, .. })) => {}
             (Expr::Var(lhs_var), Expr::Var(rhs_var)) if lhs_var.index == rhs_var.index => {}
-            (Expr::Var(lhs_var), Expr::Var(rhs_var)) if state.find(*lhs_var, *rhs_var) => {}
 
             (Expr::App(_, lhs_f, lhs_x), Expr::App(_, rhs_f, rhs_x)) => {
-                lhs_f.is_alpha_equivalent_to_(rhs_f, state)?;
-                lhs_x.is_alpha_equivalent_to_(rhs_x, state)?;
+                lhs_f.is_alpha_equivalent_to(rhs_f, text)?;
+                lhs_x.is_alpha_equivalent_to(rhs_x, text)?;
             }
 
             (
@@ -167,23 +110,20 @@ impl Expr {
                 Expr::Forall(_, lhs_var, lhs_arg, lhs_ret),
                 Expr::Forall(_, rhs_var, rhs_arg, rhs_ret),
             ) => {
-                lhs_arg.is_alpha_equivalent_to_(rhs_arg, state)?;
-                state.push(*lhs_var, *rhs_var);
-                lhs_ret.is_alpha_equivalent_to_(rhs_ret, state)?;
-                state.pop(*lhs_var, *rhs_var);
+                lhs_arg.is_alpha_equivalent_to(rhs_arg, text)?;
+                lhs_ret.is_alpha_equivalent_to(
+                    &rhs_ret.substitute(*rhs_var, &Expr::Var(*lhs_var)),
+                    text,
+                )?;
             }
 
             (lhs, rhs) => {
                 let span = lhs.span().through(rhs.span());
-                let lhs = lhs.to_string(state.text);
-                let rhs = rhs.to_string(state.text);
-                return err!(state.text, span, "not alpha equivalent\n{lhs}\n{rhs}");
+                let lhs = lhs.to_string(text);
+                let rhs = rhs.to_string(text);
+                return err!(text, span, "not alpha equivalent\n{lhs}\n{rhs}");
             }
         })
-    }
-
-    fn is_alpha_equivalent_to(&self, other: &Expr, text: &str) -> Result<()> {
-        self.is_alpha_equivalent_to_(other, &mut Unification::new(text))
     }
 }
 

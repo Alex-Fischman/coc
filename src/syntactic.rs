@@ -1,28 +1,28 @@
 use crate::*;
 
 impl Expr {
-    pub fn substitute(&self, from: Var, to: &Expr) -> Expr {
+    pub fn substitute(self, from: Var, to: &Expr) -> Expr {
         match self {
-            Expr::Star(span) => Expr::Star(*span),
+            Expr::Star(span) => Expr::Star(span),
             Expr::Var(var) => {
                 if var.index == from.index {
                     to.clone()
                 } else {
-                    Expr::Var(*var)
+                    Expr::Var(var)
                 }
             }
             Expr::App(span, f, x) => Expr::App(
-                *span,
+                span,
                 Box::new(f.substitute(from, to)),
                 Box::new(x.substitute(from, to)),
             ),
             Expr::Lambda(span, var, arg, ret) => {
                 if var.index == from.index {
-                    Expr::Lambda(*span, *var, arg.clone(), ret.clone())
+                    Expr::Lambda(span, var, arg.clone(), ret.clone())
                 } else {
                     Expr::Lambda(
-                        *span,
-                        *var,
+                        span,
+                        var,
                         Box::new(arg.substitute(from, to)),
                         Box::new(ret.substitute(from, to)),
                     )
@@ -30,11 +30,11 @@ impl Expr {
             }
             Expr::Forall(span, var, arg, ret) => {
                 if var.index == from.index {
-                    Expr::Forall(*span, *var, arg.clone(), ret.clone())
+                    Expr::Forall(span, var, arg.clone(), ret.clone())
                 } else {
                     Expr::Forall(
-                        *span,
-                        *var,
+                        span,
+                        var,
                         Box::new(arg.substitute(from, to)),
                         Box::new(ret.substitute(from, to)),
                     )
@@ -45,16 +45,16 @@ impl Expr {
 }
 
 impl Action {
-    pub fn substitute(&self, from: Var, to: &Expr) -> Action {
+    pub fn substitute(self, from: Var, to: &Expr) -> Action {
         match self {
             Action::Define(span, var, typ, val) => Action::Define(
-                *span,
-                *var,
+                span,
+                var,
                 typ.substitute(from, to),
                 val.substitute(from, to),
             ),
             Action::Assert(span, x, y) => {
-                Action::Assert(*span, x.substitute(from, to), y.substitute(from, to))
+                Action::Assert(span, x.substitute(from, to), y.substitute(from, to))
             }
         }
     }
@@ -82,7 +82,7 @@ impl Expr {
             ) => {
                 lhs_arg.is_alpha_equivalent_to(rhs_arg, text)?;
                 lhs_ret.is_alpha_equivalent_to(
-                    &rhs_ret.substitute(*rhs_var, &Expr::Var(*lhs_var)),
+                    &rhs_ret.clone().substitute(*rhs_var, &Expr::Var(*lhs_var)),
                     text,
                 )?;
             }

@@ -136,9 +136,13 @@ impl Expr {
                         span,
                         var,
                         Box::new(arg.fill_holes_using_value(declared_arg)),
-                        Box::new(ret.fill_holes_using_value(
-                            &declared_ret.substitute(*declared_var, &Expr::Var(var)),
-                        )),
+                        Box::new(
+                            ret.fill_holes_using_value(
+                                &declared_ret
+                                    .clone()
+                                    .substitute(*declared_var, &Expr::Var(var)),
+                            ),
+                        ),
                     )
                 } else {
                     Expr::Lambda(span, var, arg, ret)
@@ -150,9 +154,13 @@ impl Expr {
                         span,
                         var,
                         Box::new(arg.fill_holes_using_value(declared_arg)),
-                        Box::new(ret.fill_holes_using_value(
-                            &declared_ret.substitute(*declared_var, &Expr::Var(var)),
-                        )),
+                        Box::new(
+                            ret.fill_holes_using_value(
+                                &declared_ret
+                                    .clone()
+                                    .substitute(*declared_var, &Expr::Var(var)),
+                            ),
+                        ),
                     )
                 } else {
                     Expr::Forall(span, var, arg, ret)
@@ -184,9 +192,13 @@ impl Expr {
                         span,
                         var,
                         Box::new(arg.fill_holes_using_value(declared_arg)),
-                        Box::new(ret.fill_holes_using_type(
-                            &declared_ret_type.substitute(*declared_var, &Expr::Var(var)),
-                        )),
+                        Box::new(
+                            ret.fill_holes_using_type(
+                                &declared_ret_type
+                                    .clone()
+                                    .substitute(*declared_var, &Expr::Var(var)),
+                            ),
+                        ),
                     )
                 } else {
                     Expr::Lambda(span, var, arg, ret)

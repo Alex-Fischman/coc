@@ -17,8 +17,8 @@ mod parse;
 pub use parse::*;
 mod syntactic;
 
-mod interpret;
-pub use interpret::*;
+mod semantic;
+pub use semantic::*;
 
 type Result<T> = std::result::Result<T, String>;
 

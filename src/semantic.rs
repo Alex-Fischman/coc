@@ -73,7 +73,7 @@ impl Context<'_> {
                 return Ok(typ.clone());
             }
         }
-        err!(self.text, var.span, "could not find type for {var:?}")
+        err!(self.text, var.span, "could not find type for {var}")
     }
 }
 

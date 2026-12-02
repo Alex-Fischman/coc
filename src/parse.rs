@@ -1,12 +1,12 @@
 use crate::*;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Var {
     pub span: Span,
     pub index: Option<usize>,
 }
 
-impl std::fmt::Debug for Var {
+impl std::fmt::Display for Var {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self.index {
             None => write!(f, "_"),
@@ -16,7 +16,7 @@ impl std::fmt::Debug for Var {
 }
 
 #[must_use]
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
     Star(Span),
     Var(Var),
@@ -47,14 +47,14 @@ impl Expr {
     }
 }
 
-impl std::fmt::Debug for Expr {
+impl std::fmt::Display for Expr {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             Expr::Star(_) => write!(f, "*"),
-            Expr::Var(var) => write!(f, "{var:?}"),
-            Expr::App(_, f_, x) => write!(f, "({f_:?} {x:?})"),
-            Expr::Lambda(_, var, arg, ret) => write!(f, "(({var:?} : {arg:?}) -> {ret:?})"),
-            Expr::Forall(_, var, arg, ret) => write!(f, "(({var:?} : {arg:?}) => {ret:?})"),
+            Expr::Var(var) => write!(f, "{var}"),
+            Expr::App(_, f_, x) => write!(f, "({f_} {x})"),
+            Expr::Lambda(_, var, arg, ret) => write!(f, "(({var} : {arg}) -> {ret})"),
+            Expr::Forall(_, var, arg, ret) => write!(f, "(({var} : {arg}) => {ret})"),
         }
     }
 }
@@ -152,6 +152,15 @@ pub fn parse_expr(sexp: Sexp, state: &mut ParseState) -> Result<Expr> {
                         tail = Vec::new();
                     }
                     _ => tail.push(sexp),
+                }
+            }
+
+            match &binding_sexps[..] {
+                [] => {}
+                [(is_lambda, _), tail @ ..] => {
+                    if tail.iter().any(|(is_lambda_, _)| is_lambda != is_lambda_) {
+                        return err!(state.text, span, "found different arrow types in one list");
+                    }
                 }
             }
 
@@ -371,12 +380,12 @@ fn test_parse() -> Result<()> {
         ),
     )?;
     run_test_expr(
-        "((T : *) => (x : T) -> x)",
+        "((T : *) => ((x : T) -> x))",
         &forall(
-            (0, 25),
+            (0, 27),
             var(2, 3, 0),
             star(6, 7),
-            lambda((12, 24), var(13, 14, 1), evar(17, 18, 0), evar(23, 24, 1)),
+            lambda((12, 26), var(14, 15, 1), evar(18, 19, 0), evar(24, 25, 1)),
         ),
     )?;
     run_test_expr(

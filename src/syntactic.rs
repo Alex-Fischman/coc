@@ -94,7 +94,7 @@ impl Expr {
                     text,
                     lhs.span(),
                     rhs.span(),
-                    "not alpha equivalent\n{lhs:?}\n{rhs:?}"
+                    "not alpha equivalent\n{lhs}\n{rhs}"
                 );
             }
         })

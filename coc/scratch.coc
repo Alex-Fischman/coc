@@ -42,3 +42,11 @@ define left  : ((A:*) (B:*) A => Or A B) = (_ _ a -> (_     fa       fb       ->
 define right : ((A:*) (B:*) B => Or A B) = (_ _ b -> (_     fa       fb       -> fb b))
 define _ : (Or True False) = (left True False unit)
 define _ : (Or False (Not False)) = (right False (Not False) ((C:*) (null:False) -> null C))
+
+# TODO: not totally sure this is right
+define Equal : ((A:*) A A => *)             = (A x y -> ((P:(A => *)) (P x) => P y))
+define equal : ((A:*) (x:A) => Equal A x x) = (A x   -> P             px    -> px)
+define _ : (Equal Nat 3 (succ (succ (succ zero)))) = (equal Nat 3)
+
+# TODO: "no type for *"; introduce Prop and Type?
+# define _ : (Not (Equal Nat 0 1)) = ((C:*) (bad:(Equal Nat 0 1)) -> ((bad (x -> x * True (_ -> False)) True) C))

@@ -302,55 +302,65 @@ pub fn parse_actions(text: &str) -> Result<Vec<Action>> {
     Ok(actions)
 }
 
+#[cfg(test)]
+fn var(lo: usize, hi: usize, index: usize) -> Var {
+    Var {
+        span: Span { lo, hi },
+        index,
+        is_hole: false,
+    }
+}
+#[cfg(test)]
+fn hole(lo: usize, hi: usize, index: usize) -> Var {
+    Var {
+        span: Span { lo, hi },
+        index,
+        is_hole: true,
+    }
+}
+#[cfg(test)]
+fn star(lo: usize, hi: usize) -> Expr {
+    Expr::Star(Span { lo, hi })
+}
+#[cfg(test)]
+fn evar(lo: usize, hi: usize, index: usize) -> Expr {
+    Expr::Var(Var {
+        span: Span { lo, hi },
+        index,
+        is_hole: false,
+    })
+}
+#[cfg(test)]
+fn ehole(lo: usize, hi: usize, index: usize) -> Expr {
+    Expr::Var(Var {
+        span: Span { lo, hi },
+        index,
+        is_hole: true,
+    })
+}
+#[cfg(test)]
+fn app((lo, hi): (usize, usize), f: Expr, x: Expr) -> Expr {
+    Expr::App(Span { lo, hi }, Box::new(f), Box::new(x))
+}
+#[cfg(test)]
+fn lambda((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
+    Expr::Lambda(Span { lo, hi }, var, Box::new(arg), Box::new(ret))
+}
+#[cfg(test)]
+fn forall((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
+    Expr::Forall(Span { lo, hi }, var, Box::new(arg), Box::new(ret))
+}
+#[cfg(test)]
+fn define((lo, hi): (usize, usize), var: Var, typ: Expr, val: Expr) -> Action {
+    Action::Define(Span { lo, hi }, var, typ, val)
+}
+#[cfg(test)]
+fn assert((lo, hi): (usize, usize), x: Expr, y: Expr) -> Action {
+    Action::Assert(Span { lo, hi }, x, y)
+}
+
 #[test]
 fn test_parse() -> Result<()> {
-    fn var(lo: usize, hi: usize, index: usize) -> Var {
-        Var {
-            span: Span { lo, hi },
-            index,
-            is_hole: false,
-        }
-    }
-    fn hole(lo: usize, hi: usize, index: usize) -> Var {
-        Var {
-            span: Span { lo, hi },
-            index,
-            is_hole: true,
-        }
-    }
-    fn star(lo: usize, hi: usize) -> Expr {
-        Expr::Star(Span { lo, hi })
-    }
-    fn evar(lo: usize, hi: usize, index: usize) -> Expr {
-        Expr::Var(Var {
-            span: Span { lo, hi },
-            index,
-            is_hole: false,
-        })
-    }
-    fn ehole(lo: usize, hi: usize, index: usize) -> Expr {
-        Expr::Var(Var {
-            span: Span { lo, hi },
-            index,
-            is_hole: true,
-        })
-    }
-    fn app((lo, hi): (usize, usize), f: Expr, x: Expr) -> Expr {
-        Expr::App(Span { lo, hi }, Box::new(f), Box::new(x))
-    }
-    fn lambda((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
-        Expr::Lambda(Span { lo, hi }, var, Box::new(arg), Box::new(ret))
-    }
-    fn forall((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
-        Expr::Forall(Span { lo, hi }, var, Box::new(arg), Box::new(ret))
-    }
-    fn define((lo, hi): (usize, usize), var: Var, typ: Expr, val: Expr) -> Action {
-        Action::Define(Span { lo, hi }, var, typ, val)
-    }
-    fn assert((lo, hi): (usize, usize), x: Expr, y: Expr) -> Action {
-        Action::Assert(Span { lo, hi }, x, y)
-    }
-
     fn run_test_expr(text: &str, expected_expr: &Expr) -> Result<()> {
         let tokens = tokenize(text);
         let actual_sexp = sexpify(&tokens, text)?.remove(0);

@@ -1,25 +1,22 @@
 use crate::*;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Var {
     pub span: Span,
-    pub index: usize,
-    pub is_hole: bool,
+    pub index: Option<usize>,
 }
 
-impl Var {
-    #[must_use]
-    pub fn to_str(self, text: &str) -> &str {
-        if self.is_hole {
-            "_"
-        } else {
-            self.span.to_str(text)
+impl std::fmt::Debug for Var {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self.index {
+            None => write!(f, "_"),
+            Some(index) => write!(f, "{index}"),
         }
     }
 }
 
 #[must_use]
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum Expr {
     Star(Span),
     Var(Var),
@@ -48,25 +45,16 @@ impl Expr {
             | Expr::Forall(span, ..) => span,
         }
     }
+}
 
-    #[must_use]
-    pub fn to_string(&self, text: &str) -> String {
+impl std::fmt::Debug for Expr {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
-            Expr::Star(_) => String::from("*"),
-            Expr::Var(var) => String::from(var.to_str(text)),
-            Expr::App(_, f, x) => format!("({} {})", f.to_string(text), x.to_string(text)),
-            Expr::Lambda(_, var, arg, ret) => format!(
-                "(({} : {}) -> {})",
-                var.to_str(text),
-                arg.to_string(text),
-                ret.to_string(text)
-            ),
-            Expr::Forall(_, var, arg, ret) => format!(
-                "(({} : {}) => {})",
-                var.to_str(text),
-                arg.to_string(text),
-                ret.to_string(text)
-            ),
+            Expr::Star(_) => write!(f, "*"),
+            Expr::Var(var) => write!(f, "{var:?}"),
+            Expr::App(_, f_, x) => write!(f, "({f_:?} {x:?})"),
+            Expr::Lambda(_, var, arg, ret) => write!(f, "(({var:?} : {arg:?}) -> {ret:?})"),
+            Expr::Forall(_, var, arg, ret) => write!(f, "(({var:?} : {arg:?}) => {ret:?})"),
         }
     }
 }
@@ -88,37 +76,29 @@ impl ParseState<'_> {
     }
 
     fn var(&mut self, span: Span) -> Var {
-        let index = self.var_count;
+        let index = Some(self.var_count);
         self.var_count += 1;
-        Var {
-            span,
-            index,
-            is_hole: false,
-        }
+        Var { span, index }
     }
 
     fn hole(&mut self, span: Span) -> Var {
-        let index = self.var_count;
+        let index = None;
         self.var_count += 1;
-        Var {
-            span,
-            index,
-            is_hole: true,
-        }
+        Var { span, index }
     }
 
     fn push(&mut self, var: Var) {
-        if !var.is_hole {
-            self.vars.push((var.span.to_str(self.text), var.index));
+        if let Some(index) = var.index {
+            self.vars.push((var.span.to_str(self.text), index));
         }
     }
 
     fn pop(&mut self, var: Var) {
-        if !var.is_hole {
-            let Some((_key, index)) = self.vars.pop() else {
+        if let Some(index) = var.index {
+            let Some((_key, found)) = self.vars.pop() else {
                 panic!("bug: nothing to pop")
             };
-            assert_eq!(index, var.index, "bug: did not pop the right variable");
+            assert_eq!(index, found, "bug: did not pop the right variable");
         }
     }
 
@@ -127,8 +107,7 @@ impl ParseState<'_> {
             if *key == span.to_str(self.text) {
                 return Ok(Var {
                     span,
-                    index: *index,
-                    is_hole: false,
+                    index: Some(*index),
                 });
             }
         }
@@ -306,16 +285,14 @@ pub fn parse_actions(text: &str) -> Result<Vec<Action>> {
 fn var(lo: usize, hi: usize, index: usize) -> Var {
     Var {
         span: Span { lo, hi },
-        index,
-        is_hole: false,
+        index: Some(index),
     }
 }
 #[cfg(test)]
-fn hole(lo: usize, hi: usize, index: usize) -> Var {
+fn hole(lo: usize, hi: usize) -> Var {
     Var {
         span: Span { lo, hi },
-        index,
-        is_hole: true,
+        index: None,
     }
 }
 #[cfg(test)]
@@ -324,19 +301,11 @@ fn star(lo: usize, hi: usize) -> Expr {
 }
 #[cfg(test)]
 fn evar(lo: usize, hi: usize, index: usize) -> Expr {
-    Expr::Var(Var {
-        span: Span { lo, hi },
-        index,
-        is_hole: false,
-    })
+    Expr::Var(var(lo, hi, index))
 }
 #[cfg(test)]
-fn ehole(lo: usize, hi: usize, index: usize) -> Expr {
-    Expr::Var(Var {
-        span: Span { lo, hi },
-        index,
-        is_hole: true,
-    })
+fn ehole(lo: usize, hi: usize) -> Expr {
+    Expr::Var(hole(lo, hi))
 }
 #[cfg(test)]
 fn app((lo, hi): (usize, usize), f: Expr, x: Expr) -> Expr {
@@ -416,7 +385,7 @@ fn test_parse() -> Result<()> {
             (0, 14),
             var(2, 3, 0),
             star(4, 5),
-            forall((7, 13), hole(7, 8, 1), evar(7, 8, 0), evar(12, 13, 0)),
+            forall((7, 13), hole(7, 8), evar(7, 8, 0), evar(12, 13, 0)),
         ),
     )?;
     run_test_expr(
@@ -425,7 +394,7 @@ fn test_parse() -> Result<()> {
             (0, 14),
             var(2, 3, 0),
             star(4, 5),
-            lambda((7, 13), var(7, 8, 1), ehole(7, 8, 2), evar(12, 13, 1)),
+            lambda((7, 13), var(7, 8, 1), ehole(7, 8), evar(12, 13, 1)),
         ),
     )?;
 
@@ -457,7 +426,7 @@ fn test_parse() -> Result<()> {
                     (21, 35),
                     var(23, 24, 1),
                     star(25, 26),
-                    forall((28, 34), hole(28, 29, 2), evar(28, 29, 1), evar(33, 34, 1)),
+                    forall((28, 34), hole(28, 29), evar(28, 29, 1), evar(33, 34, 1)),
                 ),
             ),
             define(
@@ -468,7 +437,7 @@ fn test_parse() -> Result<()> {
                     (66, 80),
                     var(68, 69, 4),
                     star(70, 71),
-                    lambda((73, 79), var(73, 74, 5), ehole(73, 74, 6), evar(78, 79, 5)),
+                    lambda((73, 79), var(73, 74, 5), ehole(73, 74), evar(78, 79, 5)),
                 ),
             ),
             assert(

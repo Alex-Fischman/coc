@@ -2,10 +2,12 @@ use crate::*;
 
 impl Expr {
     pub fn substitute(self, from: Var, to: &Expr) -> Expr {
+        let Some(index) = from.index else { return self };
+
         match self {
             Expr::Star(span) => Expr::Star(span),
             Expr::Var(var) => {
-                if var.index == from.index {
+                if var.index == Some(index) {
                     to.clone()
                 } else {
                     Expr::Var(var)
@@ -17,8 +19,8 @@ impl Expr {
                 Box::new(x.substitute(from, to)),
             ),
             Expr::Lambda(span, var, arg, ret) => {
-                if var.index == from.index {
-                    Expr::Lambda(span, var, arg.clone(), ret.clone())
+                if var.index == Some(index) {
+                    Expr::Lambda(span, var, arg, ret)
                 } else {
                     Expr::Lambda(
                         span,
@@ -29,8 +31,8 @@ impl Expr {
                 }
             }
             Expr::Forall(span, var, arg, ret) => {
-                if var.index == from.index {
-                    Expr::Forall(span, var, arg.clone(), ret.clone())
+                if var.index == Some(index) {
+                    Expr::Forall(span, var, arg, ret)
                 } else {
                     Expr::Forall(
                         span,
@@ -61,15 +63,15 @@ impl Action {
 }
 
 impl Expr {
-    pub fn is_alpha_equivalent_to(&self, other: &Expr, text: &str) -> Result<()> {
+    pub fn is_alpha_equivalent_to(&self, other: Expr, text: &str) -> Result<()> {
         Ok(match (self, other) {
             (Expr::Star(_), Expr::Star(_)) => {}
 
             (Expr::Var(lhs_var), Expr::Var(rhs_var)) if lhs_var.index == rhs_var.index => {}
 
             (Expr::App(_, lhs_f, lhs_x), Expr::App(_, rhs_f, rhs_x)) => {
-                lhs_f.is_alpha_equivalent_to(rhs_f, text)?;
-                lhs_x.is_alpha_equivalent_to(rhs_x, text)?;
+                lhs_f.is_alpha_equivalent_to(*rhs_f, text)?;
+                lhs_x.is_alpha_equivalent_to(*rhs_x, text)?;
             }
 
             (
@@ -80,18 +82,16 @@ impl Expr {
                 Expr::Forall(_, lhs_var, lhs_arg, lhs_ret),
                 Expr::Forall(_, rhs_var, rhs_arg, rhs_ret),
             ) => {
-                lhs_arg.is_alpha_equivalent_to(rhs_arg, text)?;
+                lhs_arg.is_alpha_equivalent_to(*rhs_arg, text)?;
                 lhs_ret.is_alpha_equivalent_to(
-                    &rhs_ret.clone().substitute(*rhs_var, &Expr::Var(*lhs_var)),
+                    rhs_ret.substitute(rhs_var, &Expr::Var(*lhs_var)),
                     text,
                 )?;
             }
 
             (lhs, rhs) => {
                 let span = lhs.span().through(rhs.span());
-                let lhs = lhs.to_string(text);
-                let rhs = rhs.to_string(text);
-                return err!(text, span, "not alpha equivalent\n{lhs}\n{rhs}");
+                return err!(text, span, "not alpha equivalent\n{lhs:?}\n{rhs:?}");
             }
         })
     }

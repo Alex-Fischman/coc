@@ -53,25 +53,27 @@ impl Context<'_> {
     }
 
     fn push(&mut self, var: Var, typ: Expr) {
-        self.context.push((var.index, typ));
+        if let Some(index) = var.index {
+            self.context.push((index, typ));
+        }
     }
 
     fn pop(&mut self, var: Var) {
-        let Some((key, _typ)) = self.context.pop() else {
-            panic!("bug: nothing to pop")
-        };
-        assert_eq!(key, var.index, "bug: did not pop the right variable");
+        if let Some(index) = var.index {
+            let Some((key, _typ)) = self.context.pop() else {
+                panic!("bug: nothing to pop")
+            };
+            assert_eq!(key, index, "bug: did not pop the right variable");
+        }
     }
 
     fn find(&self, var: Var) -> Result<Expr> {
         for (key, typ) in self.context.iter().rev() {
-            if var.index == *key {
+            if var.index == Some(*key) {
                 return Ok(typ.clone());
             }
         }
-        let span = var.span;
-        let var = var.to_str(self.text);
-        err!(self.text, span, "could not find type for {var}")
+        err!(self.text, var.span, "could not find type for {var:?}")
     }
 }
 
@@ -84,7 +86,7 @@ impl Expr {
                 let f_type = f.infer_type_(state)?;
                 let x_type = x.clone().infer_type_(state)?;
                 if let Expr::Forall(_, var, arg, ret) = f_type {
-                    arg.is_alpha_equivalent_to(&x_type, state.text)?;
+                    arg.is_alpha_equivalent_to(x_type, state.text)?;
                     ret.substitute(var, &x).beta_reduce()?
                 } else {
                     Expr::App(span, Box::new(f_type), Box::new(x_type))
@@ -113,7 +115,7 @@ impl Expr {
         match self {
             Expr::Star(span) => Expr::Star(span),
             Expr::Var(var) => {
-                if var.is_hole {
+                if var.index.is_none() {
                     declared_value.clone()
                 } else {
                     Expr::Var(var)
@@ -232,8 +234,8 @@ fn test_typecheck() -> Result<()> {
             .beta_reduce()?;
         let actual_type = actual_expr.clone().infer_type(text)?;
 
-        actual_expr.is_alpha_equivalent_to(&expected_expr, text)?;
-        actual_type.is_alpha_equivalent_to(&expected_type, text)?;
+        actual_expr.is_alpha_equivalent_to(expected_expr, text)?;
+        actual_type.is_alpha_equivalent_to(expected_type, text)?;
 
         Ok(())
     }
@@ -280,7 +282,7 @@ pub fn run(text: &str) -> Result<()> {
             Action::Define(_span, var, typ, val) => {
                 let typ = typ.beta_reduce()?;
                 let val = val.fill_holes_using_type(&typ).beta_reduce()?;
-                val.infer_type(text)?.is_alpha_equivalent_to(&typ, text)?;
+                val.infer_type(text)?.is_alpha_equivalent_to(typ, text)?;
                 defined.push((var, val));
             }
             Action::Assert(_span, x, y) => {
@@ -288,8 +290,8 @@ pub fn run(text: &str) -> Result<()> {
                 let y = y.beta_reduce()?;
                 let x_type = x.clone().infer_type(text)?;
                 let y_type = y.clone().infer_type(text)?;
-                x_type.is_alpha_equivalent_to(&y_type, text)?;
-                x.is_alpha_equivalent_to(&y, text)?;
+                x_type.is_alpha_equivalent_to(y_type, text)?;
+                x.is_alpha_equivalent_to(y, text)?;
             }
         }
     }

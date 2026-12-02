@@ -90,8 +90,12 @@ impl Expr {
             }
 
             (lhs, rhs) => {
-                let span = lhs.span().through(rhs.span());
-                return err!(text, span, "not alpha equivalent\n{lhs:?}\n{rhs:?}");
+                return err!(
+                    text,
+                    lhs.span(),
+                    rhs.span(),
+                    "not alpha equivalent\n{lhs:?}\n{rhs:?}"
+                );
             }
         })
     }

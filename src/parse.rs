@@ -231,6 +231,7 @@ pub fn parse_expr(sexp: Sexp, state: &mut ParseState) -> Result<Expr> {
     })
 }
 
+#[must_use]
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     Define(Span, Var, Expr, Expr),

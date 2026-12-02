@@ -15,6 +15,8 @@ mod sexp;
 pub use sexp::*;
 mod parse;
 pub use parse::*;
+mod syntactic;
+
 mod interpret;
 pub use interpret::*;
 

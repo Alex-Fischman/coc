@@ -78,8 +78,8 @@ impl Context<'_> {
 }
 
 impl Expr {
-    fn infer_type_(&self, state: &mut Context) -> Result<Expr> {
-        Ok(match self.beta_reduce()? {
+    fn infer_type_(self, state: &mut Context) -> Result<Expr> {
+        Ok(match self {
             Expr::Star(span) => return err!(state.text, span, "no type for *"),
             Expr::Var(var) => state.find(var)?,
             Expr::App(span, f, x) => {
@@ -108,7 +108,7 @@ impl Expr {
     }
 
     fn infer_type(&self, text: &str) -> Result<Expr> {
-        self.infer_type_(&mut Context::new(text))
+        self.beta_reduce()?.infer_type_(&mut Context::new(text))
     }
 
     fn fill_holes_using_value(self, declared_value: &Expr) -> Expr {

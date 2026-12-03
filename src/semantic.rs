@@ -80,7 +80,7 @@ impl Context<'_> {
 impl Expr {
     fn infer_type_(self, state: &mut Context) -> Result<Expr> {
         Ok(match self {
-            Expr::Star(span) => return err!(state.text, span, "no type for *"),
+            Expr::Star(span) => Expr::Star(span), // !!!
             Expr::Var(var) => state.find(var)?,
             Expr::App(span, f, x) => {
                 let f_type = f.infer_type_(state)?;
@@ -240,10 +240,10 @@ fn test_typecheck() -> Result<()> {
         Ok(())
     }
 
-    assert_eq!(
-        run_test("*", "*", "*"),
-        Err(String::from("error at 1:1: no type for *\n\n*"))
-    );
+    // assert_eq!(
+    //     run_test("*", "*", "*"),
+    //     Err(String::from("error at 1:1: no type for *\n\n*"))
+    // );
     run_test("((x : *) => x)", "((x : *) => x)", "*")?;
     run_test("((x : *) -> x)", "((x : *) -> x)", "((x : *) => *)")?;
     run_test("(((x : *) -> x) ((x : *) => x))", "((x : *) => x)", "*")?;

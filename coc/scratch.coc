@@ -50,3 +50,37 @@ define Equal : ((A:*) A A   => *)           = (A x y -> ((P:(A => *)) (P x) => P
 define equal : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> px)
 define _ : (Equal Nat 3 (succ (succ (succ zero)))) = (equal Nat 3)
 define _ : (Not (Equal Nat 0 1)) = (x -> x IsZero unit)
+
+
+
+
+
+# Hurkens
+
+# Powerset operator (requires * : * to stay in *)
+define P : (* => *) = (A -> (A => *))
+
+# The "powerful" universe U and its reflection maps τ and σ
+define U : * = ((X:*) ((P (P X)) => X) => P (P X))
+define τ : ((P (P U)) => U) = (t -> X f p -> t ((x:U) -> p (f (x X f))))
+define σ : (U => (P (P U))) = (s -> s U ((t:(P (P U))) -> τ t))
+
+# Inductive-style predicates encoded impredicatively
+define Δ : (P U) = (y -> Not ((p:(P U)) (σ y p) => p (τ (σ y))))
+define Ω : U = (τ (p -> ((x:U) (σ x p) => p x)))
+define D : * = ((p:(P U)) (σ Ω p) => p (τ (σ Ω)))
+
+# Deriving the contradiction (D and Not D)
+define lem₁
+: ((p:(P U)) ((x:U) (σ x p) => p x) => p Ω)
+= ( p        H1                     -> H1 Ω ((x:U) -> H1 (τ (σ x))))
+
+define lem₂
+: (Not D)
+= (lem₁ Δ (x (H2:(σ x Δ)) (H3:((p:(P U)) (σ x p) => p (τ (σ x)))) -> H3 Δ H2 ((p:(P U)) -> H3 ((y:U) -> p (τ (σ y))))))
+
+define lem₃
+: D
+= (p -> lem₁ ((y:U) -> p (τ (σ y))))
+
+# define null : False = (lem₂ lem₃)

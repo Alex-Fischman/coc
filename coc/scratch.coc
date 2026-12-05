@@ -43,6 +43,10 @@ assert (add 1 2) 3
 assert (mul 0 1) 0
 assert (mul 2 3) (add 3 3)
 
+define Option : (*       => *)        = (A   -> ((B:*) B (A => B) => B))
+define none   : ((A:*)   => Option A) = (_   -> (_     b _        -> b))
+define some   : ((A:*) A => Option A) = (_ a -> (_     _ f        -> f a))
+
 define True  : * = Unit
 define False : * = Null
 

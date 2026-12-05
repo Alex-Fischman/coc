@@ -51,6 +51,10 @@ define Option : (*       => *)        = (A   -> ((B:*) B (A => B) => B))
 define none   : ((A:*)   => Option A) = (_   -> (_     b _        -> b))
 define some   : ((A:*) A => Option A) = (_ a -> (_     _ f        -> f a))
 
+define is_zero : (Nat => Bool) = (x -> x Bool true ((_:Bool) -> false))
+assert (is_zero 0) true
+assert (is_zero 3) false
+
 define True  : * = Unit
 define False : * = Null
 
@@ -76,7 +80,7 @@ define right : ((A:*) (B:*) B => Or A B) = (_ _ b -> (_     fa       fb       ->
 define _ : (Or True False) = (left True False unit)
 define _ : (Or False (Not False)) = (right False (Not False) not_false)
 
-define IsZero : (Nat => *) = (x -> x * True ((_:*) -> False))
+define IsZero : (Nat => *) = (compose Nat Bool * is_zero Bool.lift)
 define _ : (IsZero 0) = unit
 define _ : (Not (IsZero 3)) = not_false
 

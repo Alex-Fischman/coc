@@ -58,6 +58,11 @@ define Not : (* => *) = (A -> (A => False))
 define not_false    : (Not False)      = (null -> null)
 define not_not_true : (Not (Not True)) = (null -> null unit)
 
+define Bool.lift : (Bool => *) = (b -> b * True False)
+define _ : (Bool.lift true) = unit
+define _ : (Bool.lift (not false)) = unit
+define _ : (Not (Bool.lift false)) = not_false
+
 define Fix : * = ((A:*) (A => A) => A)
 define _ : (Not Fix) = (fix -> fix False (unit False))
 

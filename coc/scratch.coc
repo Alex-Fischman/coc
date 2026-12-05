@@ -25,6 +25,18 @@ define zero : Nat          = 0
 define succ : (Nat => Nat) = (x A 0 1 -> x A (1 0) 1)
 assert 3 (succ (succ (succ zero)))
 
+define pred : (Nat => Nat) = (x ->
+    x
+    (Pair Nat Nat)
+    (pair Nat Nat 0 0)
+    ((p:(Pair Nat Nat)) ->
+        p (Pair Nat Nat) ((l:Nat) (_:Nat) -> pair Nat Nat (succ l) l))
+    Nat
+    ((_:Nat) (r:Nat) -> r))
+assert (pred 0) 0
+assert (pred 1) 0
+assert (succ (pred (pred 3))) 2
+
 define True  : * = Unit
 define False : * = Null
 

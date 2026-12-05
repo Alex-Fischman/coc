@@ -19,6 +19,10 @@ assert (and true (or (not true) true)) true
 define Pair : (*     *          => *)        = (A B     -> ((C:*) (A B => C) => C))
 define pair : ((A:*) (B:*) A B  => Pair A B) = (_ _ a b -> (_     f          -> f a b))
 
+define Union       : (* *           => *)         = (A B   -> ((C:*) (A => C) (B => C) => C))
+define Union.left  : ((A:*) (B:*) A => Union A B) = (_ _ a -> (_     fa       fb       -> fa a))
+define Union.right : ((A:*) (B:*) B => Union A B) = (_ _ b -> (_     fa       fb       -> fb b))
+
 define Nat : *   = ((A:*) A (A => A) => A)
 define 0   : Nat = (_     0 _        -> 0)
 define 1   : Nat = (_     0 1        -> 1 0)
@@ -75,15 +79,11 @@ define _ : (Not (Bool.lift false)) = not_false
 define Fix : * = ((A:*) (A => A) => A)
 define _ : (Not Fix) = (fix -> fix False (unit False))
 
-define And : (* *              => *)       = Pair
-define and : ((A:*) (B:*) A B  => And A B) = pair
-define _ : (And True (Not False)) = (and True (Not False) unit not_false)
-
-define Or    : (* *           => *)      = (A B   -> ((C:*) (A => C) (B => C) => C))
-define left  : ((A:*) (B:*) A => Or A B) = (_ _ a -> (_     fa       fb       -> fa a))
-define right : ((A:*) (B:*) B => Or A B) = (_ _ b -> (_     fa       fb       -> fb b))
-define _ : (Or True False) = (left True False unit)
-define _ : (Or False (Not False)) = (right False (Not False) not_false)
+define And : (* * => *) = Pair
+define Or  : (* * => *) = Union
+define _ : (And True (Not False)) = (pair True (Not False) unit not_false)
+define _ : (Or True False) = (Union.left True False unit)
+define _ : (Or False (Not False)) = (Union.right False (Not False) not_false)
 
 define IsZero : (Nat => *) = (compose Nat Bool * is_zero Bool.lift)
 define _ : (IsZero 0) = unit

@@ -55,6 +55,11 @@ define is_zero : (Nat => Bool) = (x -> x Bool true ((_:Bool) -> false))
 assert (is_zero 0) true
 assert (is_zero 3) false
 
+define List : (*                => *)      = (A       -> (Nat => Option A))
+define nil  : ((A:*)            => List A) = (A       -> (_   -> none A))
+define cons : ((A:*) A (List A) => List A) = (A hd tl -> (x   ->
+    (is_zero x) (Option A) (some A hd) (tl (pred x))))
+
 define True  : * = Unit
 define False : * = Null
 

@@ -94,9 +94,12 @@ define equal : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> p
 define _ : (Equal Nat 3 (succ (succ (succ zero)))) = (equal Nat 3)
 define _ : (Not (Equal Nat 0 1)) = (x -> x IsZero unit)
 
+define succ2 : (Nat => Nat) = (x A 0 1 -> 1 (x A 0 1))
+# TODO: need more facts about equality
+# define _ : (Equal (Nat => Nat) succ succ2) = (equal (Nat => Nat) succ)
 
-
-
+# TODO: prove that (pred (succ x) = x)
+# TODO: prove that (succ (pred x) = x assuming x != 0)
 
 # Hurkens
 

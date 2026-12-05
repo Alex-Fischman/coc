@@ -62,6 +62,16 @@ assert (is_zero 3) false
 define List : (*                => *)      = (A       -> ((B:*) (A B => B) B => B))
 define nil  : ((A:*)            => List A) = (A       -> (_     _          b -> b))
 define cons : ((A:*) A (List A) => List A) = (A hd tl -> (B     f          b -> f hd (tl B f b)))
+define 0_1_2 : (List Nat) = (cons Nat 0 (cons Nat 1 (cons Nat 2 (nil Nat))))
+
+define head : ((A:*) (List A) => Option A) = (A xs ->
+    xs (Option A) ((x:A) (_  :(Option A)) -> some A x)                           (none A))
+define last : ((A:*) (List A) => Option A) = (A xs ->
+    xs (Option A) ((x:A) (acc:(Option A)) -> acc (Option A) (some A x) (some A)) (none A))
+assert (head Unit (nil Unit)) (none Unit)
+assert (last Bool (nil Bool)) (none Bool)
+assert (head Nat 0_1_2) (some Nat 0)
+assert (last Nat 0_1_2) (some Nat 2)
 
 define True  : * = Unit
 define False : * = Null

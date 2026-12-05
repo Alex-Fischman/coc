@@ -37,6 +37,12 @@ assert (pred 0) 0
 assert (pred 1) 0
 assert (succ (pred (pred 3))) 2
 
+define add : (Nat Nat => Nat) = (x y -> x Nat y succ)
+define mul : (Nat Nat => Nat) = (x y -> x Nat 0 (add y))
+assert (add 1 2) 3
+assert (mul 0 1) 0
+assert (mul 2 3) (add 3 3)
+
 define True  : * = Unit
 define False : * = Null
 

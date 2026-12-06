@@ -11,10 +11,10 @@ assert unit (unit Unit unit)
 define Bool  : *    = ((A:*) A A => A)
 define true  : Bool = (_     a _ -> a)
 define false : Bool = (_     _ b -> b)
-define not : (Bool      => Bool) = (a   -> a Bool false true)
-define and : (Bool Bool => Bool) = (a b -> a Bool b false)
-define or  : (Bool Bool => Bool) = (a b -> a Bool true b)
-assert (and true (or (not true) true)) true
+define Bool.not : (Bool      => Bool) = (a   -> a Bool false true)
+define Bool.and : (Bool Bool => Bool) = (a b -> a Bool b false)
+define Bool.or  : (Bool Bool => Bool) = (a b -> a Bool true b)
+assert (Bool.and true (Bool.or (Bool.not true) true)) true
 
 define Pair : (*     *          => *)        = (A B     -> ((C:*) (A B => C) => C))
 define pair : ((A:*) (B:*) A B  => Pair A B) = (_ _ a b -> (_     f          -> f a b))
@@ -127,7 +127,7 @@ define not_not_true : (Not (Not True)) = (null -> null unit)
 
 define Bool.lift : (Bool => *) = (b -> b * True False)
 define _ : (Bool.lift true) = unit
-define _ : (Bool.lift (not false)) = unit
+define _ : (Bool.lift (Bool.not false)) = unit
 define _ : (Not (Bool.lift false)) = not_false
 
 define Fix : * = ((A:*) (A => A) => A)

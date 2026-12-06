@@ -26,29 +26,29 @@ define Union.left  : ((A:*) (B:*) A => Union A B) = (_ _ a -> (_     fa       fb
 define Union.right : ((A:*) (B:*) B => Union A B) = (_ _ b -> (_     fa       fb       -> fb b))
 
 define Nat : *   = ((A:*) A (A => A) => A)
-define 0   : Nat = (_     0 _        -> 0)
-define 1   : Nat = (_     0 1        -> 1 0)
-define 2   : Nat = (_     0 1        -> 1 (1 0))
-define 3   : Nat = (_     0 1        -> 1 (1 (1 0)))
+define 0   : Nat = (_     x _        -> x)
+define 1   : Nat = (_     x f        -> f x)
+define 2   : Nat = (_     x f        -> f (f x))
+define 3   : Nat = (_     x f        -> f (f (f x)))
 
-define zero : Nat          = 0
-define succ : (Nat => Nat) = (x A 0 1 -> 1 (x A 0 1))
-assert 3 (succ (succ (succ zero)))
+define succ : (Nat => Nat) = (n A 0 1 -> 1 (n A 0 1))
+assert 3 (succ (succ (succ 0)))
 
-define pred : (Nat => Nat) = (x ->
-    x
-    (Pair Nat Nat)
-    (pair Nat Nat 0 0)
-    ((p:(Pair Nat Nat)) ->
-        p (Pair Nat Nat) ((l:Nat) (_:Nat) -> pair Nat Nat (succ l) l))
-    Nat
-    ((_:Nat) (r:Nat) -> r))
+define pred : (Nat => Nat) = (n ->
+    (Pair.right Nat Nat (
+        n
+        (Pair Nat Nat)
+        (pair Nat Nat 0 0)
+        ((p:(Pair Nat Nat)) ->
+            pair Nat Nat
+            (succ (Pair.left Nat Nat p))
+            (Pair.left Nat Nat p)))))
 assert (pred 0) 0
 assert (pred 1) 0
 assert (succ (pred (pred 3))) 2
 
-define add : (Nat Nat => Nat) = (x y -> x Nat y succ)
-define mul : (Nat Nat => Nat) = (x y -> x Nat 0 (add y))
+define add : (Nat Nat => Nat) = (m n -> m Nat n succ)
+define mul : (Nat Nat => Nat) = (m n -> m Nat 0 (add n))
 assert (add 1 2) 3
 assert (mul 0 1) 0
 assert (mul 2 3) (add 3 3)
@@ -147,7 +147,7 @@ define _ : (Not (IsZero 3)) = not_false
 
 define Equal : ((A:*) A A   => *)           = (A x y -> ((P:(A => *)) (P x) => P y))
 define equal : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> px)
-define _ : (Equal Nat 3 (succ (succ (succ zero)))) = (equal Nat 3)
+define _ : (Equal Nat 3 (succ (succ (succ 0)))) = (equal Nat 3)
 define _ : (Not (Equal Nat 0 1)) = (x -> x IsZero unit)
 
 define succ2 : (Nat => Nat) = (x A 0 1 -> x A (1 0) 1)

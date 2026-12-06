@@ -1,15 +1,15 @@
 use crate::*;
 
 impl Expr {
-    fn beta_reduce(&self) -> Result<Expr> {
+    fn beta_reduce(&self, var_count: &mut usize) -> Result<Expr> {
         Ok(match self {
             Expr::Star(span) => Expr::Star(*span),
             Expr::Var(var) => Expr::Var(*var),
             Expr::App(span, f, x) => {
-                let f = f.beta_reduce()?;
-                let x = x.beta_reduce()?;
+                let f = f.beta_reduce(var_count)?;
+                let x = x.beta_reduce(var_count)?;
                 if let Expr::Fun(_, Fun::Lambda, var, _arg, ret) = f {
-                    ret.substitute(var, &x).beta_reduce()?
+                    ret.substitute(var, &x, var_count).beta_reduce(var_count)?
                 } else {
                     Expr::App(*span, Box::new(f), Box::new(x))
                 }
@@ -18,32 +18,33 @@ impl Expr {
                 *span,
                 *fun,
                 *var,
-                Box::new(arg.beta_reduce()?),
-                Box::new(ret.beta_reduce()?),
+                Box::new(arg.beta_reduce(var_count)?),
+                Box::new(ret.beta_reduce(var_count)?),
             ),
         })
     }
 }
 
-#[derive(Clone)]
-struct Context<'a> {
+struct State<'a> {
     text: &'a str,
     context: Vec<(usize, Expr)>,
+    var_count: &'a mut usize,
 }
 
-impl std::fmt::Debug for Context<'_> {
+impl std::fmt::Debug for State<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.debug_struct("Context")
+        f.debug_struct("State")
             .field("context", &self.context)
             .finish()
     }
 }
 
-impl Context<'_> {
-    fn new(text: &str) -> Context<'_> {
-        Context {
+impl<'a> State<'a> {
+    fn new(text: &'a str, var_count: &'a mut usize) -> State<'a> {
+        State {
             text,
             context: Vec::new(),
+            var_count,
         }
     }
 
@@ -73,7 +74,7 @@ impl Context<'_> {
 }
 
 impl Expr {
-    fn infer_type_(self, state: &mut Context) -> Result<Expr> {
+    fn infer_type_(self, state: &mut State) -> Result<Expr> {
         Ok(match self {
             Expr::Star(span) => Expr::Star(span), // !!!
             Expr::Var(var) => state.find(var)?,
@@ -81,8 +82,9 @@ impl Expr {
                 let f_type = f.infer_type_(state)?;
                 let x_type = x.clone().infer_type_(state)?;
                 if let Expr::Fun(_, Fun::Forall, var, arg, ret) = f_type {
-                    arg.is_alpha_equivalent_to(x_type, state.text)?;
-                    ret.substitute(var, &x).beta_reduce()?
+                    arg.is_alpha_equivalent_to(x_type, state.text, state.var_count)?;
+                    ret.substitute(var, &x, state.var_count)
+                        .beta_reduce(state.var_count)?
                 } else {
                     Expr::App(span, Box::new(f_type), Box::new(x_type))
                 }
@@ -102,11 +104,12 @@ impl Expr {
         })
     }
 
-    fn infer_type(&self, text: &str) -> Result<Expr> {
-        self.beta_reduce()?.infer_type_(&mut Context::new(text))
+    fn infer_type(&self, text: &str, var_count: &mut usize) -> Result<Expr> {
+        self.beta_reduce(var_count)?
+            .infer_type_(&mut State::new(text, var_count))
     }
 
-    fn fill_holes_using_value(self, declared_value: &Expr) -> Expr {
+    fn fill_holes_using_value(self, declared_value: &Expr, var_count: &mut usize) -> Expr {
         match self {
             Expr::Star(span) => Expr::Star(span),
             Expr::Var(var) => {
@@ -120,8 +123,8 @@ impl Expr {
                 if let Expr::App(_, declared_f, declared_x) = declared_value {
                     Expr::App(
                         span,
-                        Box::new(f.fill_holes_using_value(declared_f)),
-                        Box::new(x.fill_holes_using_value(declared_x)),
+                        Box::new(f.fill_holes_using_value(declared_f, var_count)),
+                        Box::new(x.fill_holes_using_value(declared_x, var_count)),
                     )
                 } else {
                     Expr::App(span, f, x)
@@ -136,14 +139,15 @@ impl Expr {
                         span,
                         fun,
                         var,
-                        Box::new(arg.fill_holes_using_value(declared_arg)),
-                        Box::new(
-                            ret.fill_holes_using_value(
-                                &declared_ret
-                                    .clone()
-                                    .substitute(*declared_var, &Expr::Var(var)),
+                        Box::new(arg.fill_holes_using_value(declared_arg, var_count)),
+                        Box::new(ret.fill_holes_using_value(
+                            &declared_ret.clone().substitute(
+                                *declared_var,
+                                &Expr::Var(var),
+                                var_count,
                             ),
-                        ),
+                            var_count,
+                        )),
                     )
                 } else {
                     Expr::Fun(span, fun, var, arg, ret)
@@ -152,7 +156,7 @@ impl Expr {
         }
     }
 
-    fn fill_holes_using_type(self, declared_type: &Expr) -> Expr {
+    fn fill_holes_using_type(self, declared_type: &Expr, var_count: &mut usize) -> Expr {
         match self {
             Expr::Star(span) => Expr::Star(span),
             Expr::Var(var) => Expr::Var(var),
@@ -160,8 +164,8 @@ impl Expr {
                 if let Expr::App(_, declared_f_type, declared_x_type) = declared_type {
                     Expr::App(
                         span,
-                        Box::new(f.fill_holes_using_type(declared_f_type)),
-                        Box::new(x.fill_holes_using_type(declared_x_type)),
+                        Box::new(f.fill_holes_using_type(declared_f_type, var_count)),
+                        Box::new(x.fill_holes_using_type(declared_x_type, var_count)),
                     )
                 } else {
                     Expr::App(span, f, x)
@@ -175,14 +179,15 @@ impl Expr {
                         span,
                         Fun::Lambda,
                         var,
-                        Box::new(arg.fill_holes_using_value(declared_arg)),
-                        Box::new(
-                            ret.fill_holes_using_type(
-                                &declared_ret_type
-                                    .clone()
-                                    .substitute(*declared_var, &Expr::Var(var)),
+                        Box::new(arg.fill_holes_using_value(declared_arg, var_count)),
+                        Box::new(ret.fill_holes_using_type(
+                            &declared_ret_type.clone().substitute(
+                                *declared_var,
+                                &Expr::Var(var),
+                                var_count,
                             ),
-                        ),
+                            var_count,
+                        )),
                     )
                 } else {
                     Expr::Fun(span, Fun::Lambda, var, arg, ret)
@@ -193,7 +198,7 @@ impl Expr {
                 Fun::Forall,
                 var,
                 arg,
-                Box::new(ret.fill_holes_using_type(declared_type)),
+                Box::new(ret.fill_holes_using_type(declared_type, var_count)),
             ),
         }
     }
@@ -212,13 +217,15 @@ fn test_typecheck() -> Result<()> {
         let expected_expr = str_to_expr(expected_expr)?;
         let expected_type = str_to_expr(expected_type)?;
 
-        let actual_expr = actual_expr
-            .fill_holes_using_type(&expected_type)
-            .beta_reduce()?;
-        let actual_type = actual_expr.clone().infer_type(text)?;
+        let mut var_count = 1 << 10;
 
-        actual_expr.is_alpha_equivalent_to(expected_expr, text)?;
-        actual_type.is_alpha_equivalent_to(expected_type, text)?;
+        let actual_expr = actual_expr
+            .fill_holes_using_type(&expected_type, &mut var_count)
+            .beta_reduce(&mut var_count)?;
+        let actual_type = actual_expr.clone().infer_type(text, &mut var_count)?;
+
+        actual_expr.is_alpha_equivalent_to(expected_expr, text, &mut var_count)?;
+        actual_type.is_alpha_equivalent_to(expected_type, text, &mut var_count)?;
 
         Ok(())
     }
@@ -253,25 +260,29 @@ pub fn run(text: &str) -> Result<()> {
     println!();
 
     let mut defined = Vec::new();
-    for mut action in parse_actions(text)? {
+    let (actions, mut var_count) = parse_actions(text)?;
+    for mut action in actions {
         for (key, val) in &defined {
-            action = action.substitute(*key, val);
+            action = action.substitute(*key, val, &mut var_count);
         }
 
         match action {
             Action::Define(_span, var, typ, val) => {
-                let typ = typ.beta_reduce()?;
-                let val = val.fill_holes_using_type(&typ).beta_reduce()?;
-                val.infer_type(text)?.is_alpha_equivalent_to(typ, text)?;
+                let typ = typ.beta_reduce(&mut var_count)?;
+                let val = val
+                    .fill_holes_using_type(&typ, &mut var_count)
+                    .beta_reduce(&mut var_count)?;
+                val.infer_type(text, &mut var_count)?
+                    .is_alpha_equivalent_to(typ, text, &mut var_count)?;
                 defined.push((var, val));
             }
             Action::Assert(_span, x, y) => {
-                let x = x.beta_reduce()?;
-                let y = y.beta_reduce()?;
-                let x_type = x.clone().infer_type(text)?;
-                let y_type = y.clone().infer_type(text)?;
-                x_type.is_alpha_equivalent_to(y_type, text)?;
-                x.is_alpha_equivalent_to(y, text)?;
+                let x = x.beta_reduce(&mut var_count)?;
+                let y = y.beta_reduce(&mut var_count)?;
+                let x_type = x.clone().infer_type(text, &mut var_count)?;
+                let y_type = y.clone().infer_type(text, &mut var_count)?;
+                x_type.is_alpha_equivalent_to(y_type, text, &mut var_count)?;
+                x.is_alpha_equivalent_to(y, text, &mut var_count)?;
             }
         }
     }

@@ -10,6 +10,7 @@
     clippy::unit_arg
 )]
 
+use std::collections::HashSet;
 mod token;
 pub use token::*;
 mod sexp;

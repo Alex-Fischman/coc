@@ -223,7 +223,7 @@ pub enum Action {
     Assert(Span, Expr, Expr),
 }
 
-pub fn parse_actions(text: &str) -> Result<Vec<Action>> {
+pub fn parse_actions(text: &str) -> Result<(Vec<Action>, usize)> {
     let tokens = tokenize(text);
     let mut sexps = sexpify(&tokens, text)?;
 
@@ -284,7 +284,7 @@ pub fn parse_actions(text: &str) -> Result<Vec<Action>> {
             _ => return err!(text, action.span(), "expected define or assert"),
         }
     }
-    Ok(actions)
+    Ok((actions, state.var_count))
 }
 
 #[cfg(test)]
@@ -357,7 +357,7 @@ fn test_parse() -> Result<()> {
     }
 
     fn run_test_actions(text: &str, expected_actions: &[Action]) -> Result<()> {
-        let actual_actions = parse_actions(text)?;
+        let (actual_actions, _) = parse_actions(text)?;
         assert_eq!(expected_actions, actual_actions);
         Ok(())
     }

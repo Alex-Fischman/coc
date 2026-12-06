@@ -107,6 +107,17 @@ assert (tail Bool (cons Bool false (cons Bool true (nil Bool)))) (cons Bool true
 assert           (tail Nat 0_1_2)  (cons Nat 1 (cons Nat 2 (nil Nat)))
 assert (tail Nat (tail Nat 0_1_2))             (cons Nat 2 (nil Nat))
 
+define sum : ((List Nat) => Nat) = (xs -> xs Nat add 0)
+assert (sum 0_1_2) 3
+
+define drop : ((A:*) (List A) Nat => List A) = (A xs n -> n (List A) xs (tail A))
+
+define get : ((A:*) (List A) Nat => Option A) = (A xs n   -> head A (drop A xs n))
+assert (get Nat 0_1_2 0) (some Nat 0)
+assert (get Nat 0_1_2 1) (some Nat 1)
+assert (get Nat 0_1_2 2) (some Nat 2)
+assert (get Nat 0_1_2 3) (none Nat)
+
 define True  : * = Unit
 define False : * = Null
 

@@ -18,8 +18,8 @@ assert (Bool.and true (Bool.or (Bool.not true) true)) true
 
 define Pair : (*     *          => *)        = (A B     -> ((C:*) (A B => C) => C))
 define pair : ((A:*) (B:*) A B  => Pair A B) = (_ _ a b -> (_     f          -> f a b))
-define Pair.left  : ((A:*) (B:*) (Pair A B) => A) = (A B p -> p A ((a:A) (_:B) -> a))
-define Pair.right : ((A:*) (B:*) (Pair A B) => B) = (A B p -> p B ((_:A) (b:B) -> b))
+define Pair.fst : ((A:*) (B:*) (Pair A B) => A) = (A B p -> p A ((a:A) (_:B) -> a))
+define Pair.snd : ((A:*) (B:*) (Pair A B) => B) = (A B p -> p B ((_:A) (b:B) -> b))
 
 define Union       : (* *           => *)         = (A B   -> ((C:*) (A => C) (B => C) => C))
 define Union.left  : ((A:*) (B:*) A => Union A B) = (_ _ a -> (_     fa       fb       -> fa a))
@@ -35,14 +35,14 @@ define succ : (Nat => Nat) = (n A 0 1 -> 1 (n A 0 1))
 assert 3 (succ (succ (succ 0)))
 
 define pred : (Nat => Nat) = (n ->
-    (Pair.right Nat Nat (
+    (Pair.snd Nat Nat (
         n
         (Pair Nat Nat)
         (pair Nat Nat 0 0)
         ((p:(Pair Nat Nat)) ->
             pair Nat Nat
-            (succ (Pair.left Nat Nat p))
-            (Pair.left Nat Nat p)))))
+            (succ (Pair.fst Nat Nat p))
+            (Pair.fst Nat Nat p)))))
 assert (pred 0) 0
 assert (pred 1) 0
 assert (succ (pred (pred 3))) 2

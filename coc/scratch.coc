@@ -79,6 +79,34 @@ assert (length Bool (nil Bool)) 0
 assert (length Nat 0_1_2) 3
 assert (length Unit (List.init Unit unit 2)) 2
 
+define head_and_tail : ((A:*) (List A) => Option (Pair A (List A))) = (A xs ->
+    xs
+    (Option (Pair A (List A)))
+    ((hd:A) (acc:(Option (Pair A (List A)))) ->
+        some (Pair A (List A)) (
+            pair
+            A
+            (List A)
+            hd
+            (acc (List A) (nil A) ((acc:(Pair A (List A))) -> acc (List A) (cons A)))))
+    (none (Pair A (List A))))
+
+define tail : ((A:*) (List A) => List A) = (A xs ->
+    (head_and_tail A xs)
+    (List A)
+    (nil A)
+    ((p:(Pair A (List A))) -> p (List A) ((_:A) (tl:(List A)) -> tl)))
+
+assert (tail Unit (List.init Unit unit 0)) (List.init Unit unit 0)
+assert (tail Unit (List.init Unit unit 1)) (List.init Unit unit 0)
+assert (tail Unit (List.init Unit unit 2)) (List.init Unit unit 1)
+assert (tail Unit (List.init Unit unit 3)) (List.init Unit unit 2)
+assert (tail Bool (nil Bool)) (nil Bool)
+assert (tail Bool (cons Bool true (nil Bool))) (nil Bool)
+assert (tail Bool (cons Bool false (cons Bool true (nil Bool)))) (cons Bool true (nil Bool))
+assert           (tail Nat 0_1_2)  (cons Nat 1 (cons Nat 2 (nil Nat)))
+assert (tail Nat (tail Nat 0_1_2))             (cons Nat 2 (nil Nat))
+
 define True  : * = Unit
 define False : * = Null
 

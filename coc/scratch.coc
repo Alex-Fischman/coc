@@ -18,6 +18,8 @@ assert (Bool.and true (Bool.or (Bool.not true) true)) true
 
 define Pair : (*     *          => *)        = (A B     -> ((C:*) (A B => C) => C))
 define pair : ((A:*) (B:*) A B  => Pair A B) = (_ _ a b -> (_     f          -> f a b))
+define Pair.left  : ((A:*) (B:*) (Pair A B) => A) = (A B p -> p A ((a:A) (_:B) -> a))
+define Pair.right : ((A:*) (B:*) (Pair A B) => B) = (A B p -> p B ((_:A) (b:B) -> b))
 
 define Union       : (* *           => *)         = (A B   -> ((C:*) (A => C) (B => C) => C))
 define Union.left  : ((A:*) (B:*) A => Union A B) = (_ _ a -> (_     fa       fb       -> fa a))

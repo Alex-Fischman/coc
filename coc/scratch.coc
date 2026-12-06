@@ -57,9 +57,16 @@ define Option : (*       => *)        = (A   -> ((B:*) B (A => B) => B))
 define none   : ((A:*)   => Option A) = (_   -> (_     b _        -> b))
 define some   : ((A:*) A => Option A) = (_ a -> (_     _ f        -> f a))
 
+define Option.map
+: ((A:*) (B:*) (Option A) (A => B) => Option B)
+= (A     B     x          f        -> x (Option B) (none B) ((a:A) -> some B (f a)))
+
 define is_zero : (Nat => Bool) = (x -> x Bool true ((_:Bool) -> false))
 assert (is_zero 0) true
 assert (is_zero 3) false
+assert (Option.map Nat Bool (none Nat)   is_zero) (none Bool)
+assert (Option.map Nat Bool (some Nat 0) is_zero) (some Bool true)
+assert (Option.map Nat Bool (some Nat 1) is_zero) (some Bool false)
 
 define List : (*                => *)      = (A       -> ((B:*) (A B => B) B => B))
 define nil  : ((A:*)            => List A) = (A       -> (_     _          b -> b))

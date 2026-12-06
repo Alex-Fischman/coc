@@ -27,8 +27,9 @@ type Result<T> = std::result::Result<T, String>;
 macro_rules! err {
     ($text:expr, $span1:expr, $span2:expr, $($fmt:tt)*) => {
         Err(format!(
-            "error at {}: {}\n\n{}\n\n{}",
+            "error at {}-{}: {}\n\n{}\n\n{}",
             $span1.location($text),
+            $span2.location($text),
             format!($($fmt)*),
             $span1.to_str($text),
             $span2.to_str($text),

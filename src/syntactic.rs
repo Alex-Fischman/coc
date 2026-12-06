@@ -18,24 +18,13 @@ impl Expr {
                 Box::new(f.substitute(from, to)),
                 Box::new(x.substitute(from, to)),
             ),
-            Expr::Lambda(span, var, arg, ret) => {
+            Expr::Fun(span, fun, var, arg, ret) => {
                 if var.index == Some(index) {
-                    Expr::Lambda(span, var, arg, ret)
+                    Expr::Fun(span, fun, var, arg, ret)
                 } else {
-                    Expr::Lambda(
+                    Expr::Fun(
                         span,
-                        var,
-                        Box::new(arg.substitute(from, to)),
-                        Box::new(ret.substitute(from, to)),
-                    )
-                }
-            }
-            Expr::Forall(span, var, arg, ret) => {
-                if var.index == Some(index) {
-                    Expr::Forall(span, var, arg, ret)
-                } else {
-                    Expr::Forall(
-                        span,
+                        fun,
                         var,
                         Box::new(arg.substitute(from, to)),
                         Box::new(ret.substitute(from, to)),
@@ -75,12 +64,8 @@ impl Expr {
             }
 
             (
-                Expr::Lambda(_, lhs_var, lhs_arg, lhs_ret),
-                Expr::Lambda(_, rhs_var, rhs_arg, rhs_ret),
-            )
-            | (
-                Expr::Forall(_, lhs_var, lhs_arg, lhs_ret),
-                Expr::Forall(_, rhs_var, rhs_arg, rhs_ret),
+                Expr::Fun(_, _, lhs_var, lhs_arg, lhs_ret),
+                Expr::Fun(_, _, rhs_var, rhs_arg, rhs_ret),
             ) => {
                 lhs_arg.is_alpha_equivalent_to(*rhs_arg, text)?;
                 lhs_ret.is_alpha_equivalent_to(

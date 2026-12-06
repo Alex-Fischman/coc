@@ -8,20 +8,15 @@ impl Expr {
             Expr::App(span, f, x) => {
                 let f = f.beta_reduce()?;
                 let x = x.beta_reduce()?;
-                if let Expr::Lambda(_, var, _arg, ret) = f {
+                if let Expr::Fun(_, Fun::Lambda, var, _arg, ret) = f {
                     ret.substitute(var, &x).beta_reduce()?
                 } else {
                     Expr::App(*span, Box::new(f), Box::new(x))
                 }
             }
-            Expr::Lambda(span, var, arg, ret) => Expr::Lambda(
+            Expr::Fun(span, fun, var, arg, ret) => Expr::Fun(
                 *span,
-                *var,
-                Box::new(arg.beta_reduce()?),
-                Box::new(ret.beta_reduce()?),
-            ),
-            Expr::Forall(span, var, arg, ret) => Expr::Forall(
-                *span,
+                *fun,
                 *var,
                 Box::new(arg.beta_reduce()?),
                 Box::new(ret.beta_reduce()?),
@@ -85,20 +80,20 @@ impl Expr {
             Expr::App(span, f, x) => {
                 let f_type = f.infer_type_(state)?;
                 let x_type = x.clone().infer_type_(state)?;
-                if let Expr::Forall(_, var, arg, ret) = f_type {
+                if let Expr::Fun(_, Fun::Forall, var, arg, ret) = f_type {
                     arg.is_alpha_equivalent_to(x_type, state.text)?;
                     ret.substitute(var, &x).beta_reduce()?
                 } else {
                     Expr::App(span, Box::new(f_type), Box::new(x_type))
                 }
             }
-            Expr::Lambda(span, var, arg, ret) => {
+            Expr::Fun(span, Fun::Lambda, var, arg, ret) => {
                 state.push(var, *arg.clone());
                 let ret_type = ret.infer_type_(state)?;
                 state.pop(var);
-                Expr::Forall(span, var, arg, Box::new(ret_type))
+                Expr::Fun(span, Fun::Forall, var, arg, Box::new(ret_type))
             }
-            Expr::Forall(_, var, arg, ret) => {
+            Expr::Fun(_, Fun::Forall, var, arg, ret) => {
                 state.push(var, *arg);
                 let ret_type = ret.infer_type_(state)?;
                 state.pop(var);
@@ -132,10 +127,14 @@ impl Expr {
                     Expr::App(span, f, x)
                 }
             }
-            Expr::Lambda(span, var, arg, ret) => {
-                if let Expr::Lambda(_, declared_var, declared_arg, declared_ret) = declared_value {
-                    Expr::Lambda(
+            Expr::Fun(span, fun, var, arg, ret) => {
+                if let Expr::Fun(_, declared_fun, declared_var, declared_arg, declared_ret) =
+                    declared_value
+                    && fun == *declared_fun
+                {
+                    Expr::Fun(
                         span,
+                        fun,
                         var,
                         Box::new(arg.fill_holes_using_value(declared_arg)),
                         Box::new(
@@ -147,25 +146,7 @@ impl Expr {
                         ),
                     )
                 } else {
-                    Expr::Lambda(span, var, arg, ret)
-                }
-            }
-            Expr::Forall(span, var, arg, ret) => {
-                if let Expr::Forall(_, declared_var, declared_arg, declared_ret) = declared_value {
-                    Expr::Forall(
-                        span,
-                        var,
-                        Box::new(arg.fill_holes_using_value(declared_arg)),
-                        Box::new(
-                            ret.fill_holes_using_value(
-                                &declared_ret
-                                    .clone()
-                                    .substitute(*declared_var, &Expr::Var(var)),
-                            ),
-                        ),
-                    )
-                } else {
-                    Expr::Forall(span, var, arg, ret)
+                    Expr::Fun(span, fun, var, arg, ret)
                 }
             }
         }
@@ -186,12 +167,13 @@ impl Expr {
                     Expr::App(span, f, x)
                 }
             }
-            Expr::Lambda(span, var, arg, ret) => {
-                if let Expr::Forall(_, declared_var, declared_arg, declared_ret_type) =
+            Expr::Fun(span, Fun::Lambda, var, arg, ret) => {
+                if let Expr::Fun(_, Fun::Forall, declared_var, declared_arg, declared_ret_type) =
                     declared_type
                 {
-                    Expr::Lambda(
+                    Expr::Fun(
                         span,
+                        Fun::Lambda,
                         var,
                         Box::new(arg.fill_holes_using_value(declared_arg)),
                         Box::new(
@@ -203,11 +185,12 @@ impl Expr {
                         ),
                     )
                 } else {
-                    Expr::Lambda(span, var, arg, ret)
+                    Expr::Fun(span, Fun::Lambda, var, arg, ret)
                 }
             }
-            Expr::Forall(span, var, arg, ret) => Expr::Forall(
+            Expr::Fun(span, Fun::Forall, var, arg, ret) => Expr::Fun(
                 span,
+                Fun::Forall,
                 var,
                 arg,
                 Box::new(ret.fill_holes_using_type(declared_type)),

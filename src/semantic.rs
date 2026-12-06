@@ -240,10 +240,7 @@ fn test_typecheck() -> Result<()> {
         Ok(())
     }
 
-    // assert_eq!(
-    //     run_test("*", "*", "*"),
-    //     Err(String::from("error at 1:1: no type for *\n\n*"))
-    // );
+    run_test("*", "*", "*")?;
     run_test("((x : *) => x)", "((x : *) => x)", "*")?;
     run_test("((x : *) -> x)", "((x : *) -> x)", "((x : *) => *)")?;
     run_test("(((x : *) -> x) ((x : *) => x))", "((x : *) => x)", "*")?;

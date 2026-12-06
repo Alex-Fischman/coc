@@ -68,64 +68,81 @@ assert (Option.map Nat Bool (none Nat)   is_zero) (none Bool)
 assert (Option.map Nat Bool (some Nat 0) is_zero) (some Bool true)
 assert (Option.map Nat Bool (some Nat 1) is_zero) (some Bool false)
 
-define List : (*                => *)      = (A       -> ((B:*) (A B => B) B => B))
-define nil  : ((A:*)            => List A) = (A       -> (_     _          b -> b))
-define cons : ((A:*) A (List A) => List A) = (A hd tl -> (B     f          b -> f hd (tl B f b)))
-define 0_1_2 : (List Nat) = (cons Nat 0 (cons Nat 1 (cons Nat 2 (nil Nat))))
+define List           : (*                => *)      = (A       -> ((B:*) B (B A => B) => B))
+define List.nil       : ((A:*)            => List A) = (A       -> (_ b _ -> b))
+define List.cons      : ((A:*) A (List A) => List A) = (A hd tl -> (B b f -> tl B (f b hd) f))
+define List.push      : ((A:*) (List A) A => List A) = (A xs x  -> (B b f -> f (xs B b f) x))
+define List.singleton : ((A:*) A          => List A) = (A x     -> (_ b f -> f b x))
+assert (List.cons Nat 0 (List.nil Nat)) (List.singleton Nat 0)
+assert (List.push Nat (List.nil Nat) 0) (List.singleton Nat 0)
+assert (List.cons Nat 0 (List.singleton Nat 1)) (List.push Nat (List.singleton Nat 0) 1)
 
-define head : ((A:*) (List A) => Option A) = (A xs ->
-    xs (Option A) ((x:A) (_  :(Option A)) -> some A x)                           (none A))
-define last : ((A:*) (List A) => Option A) = (A xs ->
-    xs (Option A) ((x:A) (acc:(Option A)) -> acc (Option A) (some A x) (some A)) (none A))
-assert (head Unit (nil Unit)) (none Unit)
-assert (last Bool (nil Bool)) (none Bool)
-assert (head Nat 0_1_2) (some Nat 0)
-assert (last Nat 0_1_2) (some Nat 2)
+define 0_1_2 : (List Nat) = (List.cons Nat 0 (List.cons Nat 1 (List.cons Nat 2 (List.nil Nat))))
+assert (List.push Nat (List.cons Nat 0 (List.push Nat (List.nil Nat) 1)) 2) 0_1_2
 
-define length : ((A:*) (List A) => Nat) = (A xs -> xs Nat ((x:A) (acc:Nat) -> succ acc) 0)
-define List.init : ((A:*) A Nat => (List A)) = (A x n -> n (List A) (nil A) ((xs:(List A)) -> cons A x xs))
-assert (length Bool (nil Bool)) 0
-assert (length Nat 0_1_2) 3
-assert (length Unit (List.init Unit unit 2)) 2
+define List.length : ((A:*) (List A) => Nat) = (A xs -> xs Nat 0 ((n:Nat) (_:A) -> succ n))
+assert (List.length Bool (List.nil Bool)) 0
+assert (List.length Unit (List.singleton Unit unit)) 1
+assert (List.length Nat 0_1_2) 3
 
-define head_and_tail : ((A:*) (List A) => Option (Pair A (List A))) = (A xs ->
+define List.sum : ((List Nat) => Nat) = (xs -> xs Nat 0 add)
+define List.map : ((A:*) (B:*) (List A) (A => B) => List B) = (A B xs f ->
+    xs (List B)
+    (List.nil B)
+    ((ys:(List B)) (x:A) -> List.push B ys (f x)))
+
+assert (List.sum (List.map Nat Nat 0_1_2 (mul 3))) (pred (mul 2 (add 2 3)))
+
+define List.head : ((A:*) (List A) => Option A) = (A xs ->
+    xs (Option A) (none A) ((acc:(Option A)) (x:A) -> acc (Option A) (some A x) (some A)))
+define List.last : ((A:*) (List A) => Option A) = (A xs ->
+    xs (Option A) (none A) ((_  :(Option A)) (x:A) -> some A x))
+assert (List.head Unit (List.nil Unit)) (none Unit)
+assert (List.last Bool (List.nil Bool)) (none Bool)
+assert (List.head Nat 0_1_2) (some Nat 0)
+assert (List.last Nat 0_1_2) (some Nat 2)
+
+define List.length : ((A:*) (List A) => Nat) = (A xs -> xs Nat 0 ((acc:Nat) (_:A) -> succ acc))
+assert (List.length Bool (List.nil Bool)) 0
+assert (List.length Nat 0_1_2) 3
+
+define List.init : ((A:*) A Nat => (List A)) = (A x n ->
+    n (List A) (List.nil A) ((xs:(List A)) -> List.cons A x xs))
+assert (List.length Unit (List.init Unit unit 2)) 2
+
+define List.tail' : ((A:*) (List A) => Option (List A)) = (A xs -> 
     xs
-    (Option (Pair A (List A)))
-    ((hd:A) (acc:(Option (Pair A (List A)))) ->
-        some (Pair A (List A)) (
-            pair
-            A
-            (List A)
-            hd
-            (acc (List A) (nil A) ((acc:(Pair A (List A))) -> acc (List A) (cons A)))))
-    (none (Pair A (List A))))
+    (Option (List A))
+    (none (List A))
+    ((acc:(Option (List A))) (x:A) -> 
+        acc
+        (Option (List A))
+        (some (List A) (List.nil A))
+        ((xs:(List A)) -> some (List A) (List.push A xs x))))
 
-define tail : ((A:*) (List A) => List A) = (A xs ->
-    (head_and_tail A xs)
+define List.tail : ((A:*) (List A) => List A) = (A xs -> 
+    (List.tail' A xs)
     (List A)
-    (nil A)
-    ((p:(Pair A (List A))) -> p (List A) ((_:A) (tl:(List A)) -> tl)))
+    (List.nil A)
+    (unit (List A)))
 
-assert (tail Unit (List.init Unit unit 0)) (List.init Unit unit 0)
-assert (tail Unit (List.init Unit unit 1)) (List.init Unit unit 0)
-assert (tail Unit (List.init Unit unit 2)) (List.init Unit unit 1)
-assert (tail Unit (List.init Unit unit 3)) (List.init Unit unit 2)
-assert (tail Bool (nil Bool)) (nil Bool)
-assert (tail Bool (cons Bool true (nil Bool))) (nil Bool)
-assert (tail Bool (cons Bool false (cons Bool true (nil Bool)))) (cons Bool true (nil Bool))
-assert           (tail Nat 0_1_2)  (cons Nat 1 (cons Nat 2 (nil Nat)))
-assert (tail Nat (tail Nat 0_1_2))             (cons Nat 2 (nil Nat))
+assert (List.tail Unit (List.init Unit unit 0)) (List.init Unit unit 0)
+assert (List.tail Unit (List.init Unit unit 1)) (List.init Unit unit 0)
+assert (List.tail Unit (List.init Unit unit 2)) (List.init Unit unit 1)
+assert (List.tail Unit (List.init Unit unit 3)) (List.init Unit unit 2)
+assert (List.tail Bool (List.nil Bool)) (List.nil Bool)
+assert (List.tail Bool (List.cons Bool true (List.nil Bool))) (List.nil Bool)
+assert (List.tail Bool (List.cons Bool false (List.cons Bool true (List.nil Bool)))) (List.cons Bool true (List.nil Bool))
+assert           (List.tail Nat 0_1_2)  (List.cons Nat 1 (List.cons Nat 2 (List.nil Nat)))
+assert (List.tail Nat (List.tail Nat 0_1_2))             (List.cons Nat 2 (List.nil Nat))
 
-define sum : ((List Nat) => Nat) = (xs -> xs Nat add 0)
-assert (sum 0_1_2) 3
+define List.drop : ((A:*) (List A) Nat => List A) = (A xs n -> n (List A) xs (List.tail A))
 
-define drop : ((A:*) (List A) Nat => List A) = (A xs n -> n (List A) xs (tail A))
-
-define get : ((A:*) (List A) Nat => Option A) = (A xs n   -> head A (drop A xs n))
-assert (get Nat 0_1_2 0) (some Nat 0)
-assert (get Nat 0_1_2 1) (some Nat 1)
-assert (get Nat 0_1_2 2) (some Nat 2)
-assert (get Nat 0_1_2 3) (none Nat)
+define List.get : ((A:*) (List A) Nat => Option A) = (A xs n   -> List.head A (List.drop A xs n))
+assert (List.get Nat 0_1_2 0) (some Nat 0)
+assert (List.get Nat 0_1_2 1) (some Nat 1)
+assert (List.get Nat 0_1_2 2) (some Nat 2)
+assert (List.get Nat 0_1_2 3) (none Nat)
 
 define True  : * = Unit
 define False : * = Null

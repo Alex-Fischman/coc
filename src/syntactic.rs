@@ -1,20 +1,30 @@
 use crate::*;
 
 impl Expr {
-    fn free_vars(&self) -> HashSet<usize> {
+    fn free_vars(&self, bound: &mut Vec<usize>, out: &mut HashSet<usize>) {
         match self {
-            Expr::Star(_) => HashSet::new(),
-            Expr::Var(Var { index: None, .. }) => HashSet::new(),
-            Expr::Var(Var {
-                index: Some(index), ..
-            }) => HashSet::from([*index]),
-            Expr::App(_, f, x) => f.free_vars().union(&x.free_vars()).copied().collect(),
-            Expr::Fun(_, _, var, arg, ret) => {
-                let mut ret_vars = ret.free_vars();
-                if let Some(index) = var.index {
-                    ret_vars.remove(&index);
+            Expr::Star(_) => {}
+            Expr::Var(var) => {
+                if let Some(index) = var.index
+                    && !bound.contains(&index)
+                {
+                    out.insert(index);
                 }
-                arg.free_vars().union(&ret_vars).copied().collect()
+            }
+            Expr::App(_, f, x) => {
+                f.free_vars(bound, out);
+                x.free_vars(bound, out);
+            }
+            Expr::Fun(_, _, var, arg, ret) => {
+                arg.free_vars(bound, out);
+
+                if let Some(index) = var.index {
+                    bound.push(index);
+                    ret.free_vars(bound, out);
+                    bound.pop();
+                } else {
+                    ret.free_vars(bound, out);
+                }
             }
         }
     }
@@ -79,7 +89,9 @@ impl Expr {
     }
 
     pub fn substitute(self, from: Var, to: &Expr, state: &mut State) -> Expr {
-        self.substitute_(from, to, &to.free_vars(), state)
+        let mut free_vars = HashSet::new();
+        to.free_vars(&mut Vec::new(), &mut free_vars);
+        self.substitute_(from, to, &free_vars, state)
     }
 }
 
@@ -88,8 +100,10 @@ impl Action {
         match self {
             Action::Define(span, var, typ, val) => {
                 if let Some(index) = var.index {
+                    let mut free_vars = HashSet::new();
+                    to.free_vars(&mut Vec::new(), &mut free_vars);
                     assert!(
-                        !to.free_vars().contains(&index),
+                        !free_vars.contains(&index),
                         "!!!!\ndefine {var} : {typ} = {val}\n{from}\n{to}"
                     );
                 }

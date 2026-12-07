@@ -61,12 +61,12 @@ define Option.map
 : ((A:*) (B:*) (Option A) (A => B) => Option B)
 = (A     B     x          f        -> x (Option B) (Option.none B) ((a:A) -> Option.some B (f a)))
 
-define is_zero : (Nat => Bool) = (x -> x Bool true ((_:Bool) -> false))
-assert (is_zero 0) true
-assert (is_zero 3) false
-assert (Option.map Nat Bool (Option.none Nat)   is_zero) (Option.none Bool)
-assert (Option.map Nat Bool (Option.some Nat 0) is_zero) (Option.some Bool true)
-assert (Option.map Nat Bool (Option.some Nat 1) is_zero) (Option.some Bool false)
+define Nat.is_zero : (Nat => Bool) = (x -> x Bool true ((_:Bool) -> false))
+assert (Nat.is_zero 0) true
+assert (Nat.is_zero 3) false
+assert (Option.map Nat Bool (Option.none Nat)   Nat.is_zero) (Option.none Bool)
+assert (Option.map Nat Bool (Option.some Nat 0) Nat.is_zero) (Option.some Bool true)
+assert (Option.map Nat Bool (Option.some Nat 1) Nat.is_zero) (Option.some Bool false)
 
 define List           : (*                => *)      = (A       -> ((B:*) B (B A => B) => B))
 define List.nil       : ((A:*)            => List A) = (A       -> (_ b _ -> b))
@@ -165,7 +165,7 @@ define _ : (And True (Not False)) = (pair True (Not False) unit not_false)
 define _ : (Or True False) = (Union.left True False unit)
 define _ : (Or False (Not False)) = (Union.right False (Not False) not_false)
 
-define IsZero : (Nat => *) = (compose Nat Bool * is_zero Bool.lift)
+define IsZero : (Nat => *) = (compose Nat Bool * Nat.is_zero Bool.lift)
 define _ : (IsZero 0) = unit
 define _ : (Not (IsZero 3)) = not_false
 

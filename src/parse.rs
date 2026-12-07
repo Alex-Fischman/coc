@@ -62,23 +62,8 @@ impl std::fmt::Display for Expr {
     }
 }
 
-pub struct ParseState<'a> {
-    text: &'a str,
-    vars: Vec<(&'a str, usize)>,
-    var_count: usize,
-}
-
-impl ParseState<'_> {
-    #[must_use]
-    pub fn new(text: &str) -> ParseState<'_> {
-        ParseState {
-            text,
-            vars: Vec::new(),
-            var_count: 0,
-        }
-    }
-
-    fn var(&mut self, span: Span) -> Var {
+impl State<'_> {
+    pub fn var(&mut self, span: Span) -> Var {
         let index = Some(self.var_count);
         self.var_count += 1;
         Var { span, index }
@@ -90,13 +75,13 @@ impl ParseState<'_> {
         Var { span, index }
     }
 
-    fn push(&mut self, var: Var) {
+    fn push_var(&mut self, var: Var) {
         if let Some(index) = var.index {
             self.vars.push((var.span.to_str(self.text), index));
         }
     }
 
-    fn pop(&mut self, var: Var) {
+    fn pop_var(&mut self, var: Var) {
         if let Some(index) = var.index {
             let Some((_key, found)) = self.vars.pop() else {
                 panic!("bug: nothing to pop")
@@ -105,7 +90,7 @@ impl ParseState<'_> {
         }
     }
 
-    fn find(&self, span: Span) -> Result<Var> {
+    fn find_var(&self, span: Span) -> Result<Var> {
         for (key, index) in self.vars.iter().rev() {
             if *key == span.to_str(self.text) {
                 return Ok(Var {
@@ -118,7 +103,7 @@ impl ParseState<'_> {
     }
 }
 
-fn parse_binding(span: Span, list: Vec<Sexp>, state: &mut ParseState) -> Result<(Span, Var, Expr)> {
+fn parse_binding(span: Span, list: Vec<Sexp>, state: &mut State) -> Result<(Span, Var, Expr)> {
     let Ok([Sexp::Atom(var), Sexp::Atom(colon), arg]) = TryInto::<[Sexp; 3]>::try_into(list) else {
         return err!(state.text, span, "expected binding");
     };
@@ -130,11 +115,11 @@ fn parse_binding(span: Span, list: Vec<Sexp>, state: &mut ParseState) -> Result<
     Ok((span, state.var(var), parse_expr(arg, state)?))
 }
 
-pub fn parse_expr(sexp: Sexp, state: &mut ParseState) -> Result<Expr> {
+pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
     Ok(match sexp {
         Sexp::Atom(span) => match span.to_str(state.text) {
             "*" => Expr::Star(span),
-            _ => Expr::Var(state.find(span)?),
+            _ => Expr::Var(state.find_var(span)?),
         },
         Sexp::List(span, list) => {
             // (binding+ arrow)* expr+
@@ -188,7 +173,7 @@ pub fn parse_expr(sexp: Sexp, state: &mut ParseState) -> Result<Expr> {
                 };
 
                 bindings.push((fun, span, var, arg));
-                state.push(var);
+                state.push_var(var);
             }
 
             let mut expr = tail
@@ -207,7 +192,7 @@ pub fn parse_expr(sexp: Sexp, state: &mut ParseState) -> Result<Expr> {
             for (fun, binding_span, var, arg) in bindings.into_iter().rev() {
                 let span = binding_span.through(expr.span());
                 expr = Expr::Fun(span, fun, var, Box::new(arg), Box::new(expr));
-                state.pop(var);
+                state.pop_var(var);
             }
 
             *expr.span_mut() = span;
@@ -223,68 +208,67 @@ pub enum Action {
     Assert(Span, Expr, Expr),
 }
 
-pub fn parse_actions(text: &str) -> Result<(Vec<Action>, usize)> {
-    let tokens = tokenize(text);
-    let mut sexps = sexpify(&tokens, text)?;
+pub fn parse_actions(state: &mut State) -> Result<Vec<Action>> {
+    let tokens = tokenize(state.text);
+    let mut sexps = sexpify(&tokens, state.text)?;
 
-    let mut state = ParseState::new(text);
     let mut actions = Vec::new();
 
     sexps.reverse();
     while let Some(action) = sexps.pop() {
-        match action.span().to_str(text) {
+        match action.span().to_str(state.text) {
             "define" => {
                 let Some(Sexp::Atom(var)) = sexps.pop() else {
-                    return err!(text, action.span(), "expected variable name");
+                    return err!(state.text, action.span(), "expected variable name");
                 };
                 let var = state.var(var);
 
                 let Some(Sexp::Atom(colon)) = sexps.pop() else {
-                    return err!(text, action.span(), "expected colon");
+                    return err!(state.text, action.span(), "expected colon");
                 };
-                if colon.to_str(text) != ":" {
-                    return err!(text, colon, "expected colon");
+                if colon.to_str(state.text) != ":" {
+                    return err!(state.text, colon, "expected colon");
                 }
 
                 let Some(typ) = sexps.pop() else {
-                    return err!(text, action.span(), "expected variable type");
+                    return err!(state.text, action.span(), "expected variable type");
                 };
-                let typ = parse_expr(typ, &mut state)?;
+                let typ = parse_expr(typ, state)?;
 
                 let Some(Sexp::Atom(equals)) = sexps.pop() else {
-                    return err!(text, action.span(), "expected equals");
+                    return err!(state.text, action.span(), "expected equals");
                 };
-                if equals.to_str(text) != "=" {
-                    return err!(text, equals, "expected equals");
+                if equals.to_str(state.text) != "=" {
+                    return err!(state.text, equals, "expected equals");
                 }
 
                 let Some(val) = sexps.pop() else {
-                    return err!(text, action.span(), "expected variable value");
+                    return err!(state.text, action.span(), "expected variable value");
                 };
-                let val = parse_expr(val, &mut state)?;
+                let val = parse_expr(val, state)?;
 
                 let span = action.span().through(val.span());
                 actions.push(Action::Define(span, var, typ, val));
-                state.push(var);
+                state.push_var(var);
             }
             "assert" => {
                 let Some(x) = sexps.pop() else {
-                    return err!(text, action.span(), "expected value");
+                    return err!(state.text, action.span(), "expected value");
                 };
-                let x = parse_expr(x, &mut state)?;
+                let x = parse_expr(x, state)?;
 
                 let Some(y) = sexps.pop() else {
-                    return err!(text, action.span(), "expected two values");
+                    return err!(state.text, action.span(), "expected two values");
                 };
-                let y = parse_expr(y, &mut state)?;
+                let y = parse_expr(y, state)?;
 
                 let span = action.span().through(y.span());
                 actions.push(Action::Assert(span, x, y));
             }
-            _ => return err!(text, action.span(), "expected define or assert"),
+            _ => return err!(state.text, action.span(), "expected define or assert"),
         }
     }
-    Ok((actions, state.var_count))
+    Ok(actions)
 }
 
 #[cfg(test)]
@@ -351,13 +335,14 @@ fn test_parse() -> Result<()> {
     fn run_test_expr(text: &str, expected_expr: &Expr) -> Result<()> {
         let tokens = tokenize(text);
         let actual_sexp = sexpify(&tokens, text)?.remove(0);
-        let actual_expr = parse_expr(actual_sexp, &mut ParseState::new(text))?;
+        let actual_expr = parse_expr(actual_sexp, &mut State::new(text))?;
         assert_eq!(expected_expr, &actual_expr);
         Ok(())
     }
 
     fn run_test_actions(text: &str, expected_actions: &[Action]) -> Result<()> {
-        let (actual_actions, _) = parse_actions(text)?;
+        let mut state = State::new(text);
+        let actual_actions = parse_actions(&mut state)?;
         assert_eq!(expected_actions, actual_actions);
         Ok(())
     }

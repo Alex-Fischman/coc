@@ -88,6 +88,28 @@ impl Span {
     }
 }
 
+#[must_use]
+pub struct State<'a> {
+    text: &'a str,
+    // parsing
+    vars: Vec<(&'a str, usize)>,
+    // parsing and substitution
+    var_count: usize,
+    // typechecking
+    context: Vec<(usize, Expr)>,
+}
+
+impl State<'_> {
+    pub fn new(text: &str) -> State<'_> {
+        State {
+            text,
+            vars: Vec::new(),
+            var_count: 0,
+            context: Vec::new(),
+        }
+    }
+}
+
 fn main() -> std::process::ExitCode {
     match (|| {
         let args: Vec<_> = std::env::args().collect();

@@ -20,16 +20,15 @@ impl Expr {
     }
 }
 
-struct Substitution<'a> {
-    from: Var,
-    to: &'a Expr,
-    free_vars: HashSet<usize>,
-    var_count: &'a mut usize,
-}
-
 impl Expr {
-    fn substitute_(self, state: &mut Substitution) -> Expr {
-        let Some(index) = state.from.index else {
+    fn substitute_(
+        self,
+        from: Var,
+        to: &Expr,
+        free_vars: &HashSet<usize>,
+        state: &mut State,
+    ) -> Expr {
+        let Some(index) = from.index else {
             return self;
         };
 
@@ -37,60 +36,55 @@ impl Expr {
             Expr::Star(span) => Expr::Star(span),
             Expr::Var(var) => {
                 if var.index == Some(index) {
-                    state.to.clone()
+                    to.clone()
                 } else {
                     Expr::Var(var)
                 }
             }
             Expr::App(span, f, x) => Expr::App(
                 span,
-                Box::new(f.substitute_(state)),
-                Box::new(x.substitute_(state)),
+                Box::new(f.substitute_(from, to, free_vars, state)),
+                Box::new(x.substitute_(from, to, free_vars, state)),
             ),
             Expr::Fun(span, fun, var, arg, ret) => {
                 if var.index == Some(index) {
                     Expr::Fun(span, fun, var, arg, ret)
                 } else if let Some(index) = var.index
-                    && state.free_vars.contains(&index)
+                    && free_vars.contains(&index)
                 {
                     let fresh = Var {
-                        index: Some(*state.var_count),
+                        index: Some(state.var_count),
                         ..var
                     };
-                    *state.var_count += 1;
-                    let ret = ret.substitute(var, &Expr::Var(fresh), state.var_count);
+                    state.var_count += 1;
+                    let ret = ret.substitute(var, &Expr::Var(fresh), state);
                     Expr::Fun(
                         span,
                         fun,
                         fresh,
-                        Box::new(arg.substitute_(state)),
-                        Box::new(ret.substitute_(state)),
+                        Box::new(arg.substitute_(from, to, free_vars, state)),
+                        Box::new(ret.substitute_(from, to, free_vars, state)),
                     )
                 } else {
                     Expr::Fun(
                         span,
                         fun,
                         var,
-                        Box::new(arg.substitute_(state)),
-                        Box::new(ret.substitute_(state)),
+                        Box::new(arg.substitute_(from, to, free_vars, state)),
+                        Box::new(ret.substitute_(from, to, free_vars, state)),
                     )
                 }
             }
         }
     }
 
-    pub fn substitute(self, from: Var, to: &Expr, var_count: &mut usize) -> Expr {
-        self.substitute_(&mut Substitution {
-            from,
-            to,
-            free_vars: to.free_vars(),
-            var_count,
-        })
+    pub fn substitute(self, from: Var, to: &Expr, state: &mut State) -> Expr {
+        self.substitute_(from, to, &to.free_vars(), state)
     }
 }
 
 impl Action {
-    pub fn substitute(self, from: Var, to: &Expr, var_count: &mut usize) -> Action {
+    pub fn substitute(self, from: Var, to: &Expr, state: &mut State) -> Action {
         match self {
             Action::Define(span, var, typ, val) => {
                 if let Some(index) = var.index {
@@ -102,51 +96,45 @@ impl Action {
                 Action::Define(
                     span,
                     var,
-                    typ.substitute(from, to, var_count),
-                    val.substitute(from, to, var_count),
+                    typ.substitute(from, to, state),
+                    val.substitute(from, to, state),
                 )
             }
             Action::Assert(span, x, y) => Action::Assert(
                 span,
-                x.substitute(from, to, var_count),
-                y.substitute(from, to, var_count),
+                x.substitute(from, to, state),
+                y.substitute(from, to, state),
             ),
         }
     }
 }
 
 impl Expr {
-    pub fn is_alpha_equivalent_to(
-        &self,
-        other: Expr,
-        text: &str,
-        var_count: &mut usize,
-    ) -> Result<()> {
+    pub fn is_alpha_equivalent_to(&self, other: Expr, state: &mut State) -> Result<()> {
         Ok(match (self, other) {
             (Expr::Star(_), Expr::Star(_)) => {}
 
             (Expr::Var(lhs_var), Expr::Var(rhs_var)) if lhs_var.index == rhs_var.index => {}
 
             (Expr::App(_, lhs_f, lhs_x), Expr::App(_, rhs_f, rhs_x)) => {
-                lhs_f.is_alpha_equivalent_to(*rhs_f, text, var_count)?;
-                lhs_x.is_alpha_equivalent_to(*rhs_x, text, var_count)?;
+                lhs_f.is_alpha_equivalent_to(*rhs_f, state)?;
+                lhs_x.is_alpha_equivalent_to(*rhs_x, state)?;
             }
 
             (
                 Expr::Fun(_, _, lhs_var, lhs_arg, lhs_ret),
                 Expr::Fun(_, _, rhs_var, rhs_arg, rhs_ret),
             ) => {
-                lhs_arg.is_alpha_equivalent_to(*rhs_arg, text, var_count)?;
+                lhs_arg.is_alpha_equivalent_to(*rhs_arg, state)?;
                 lhs_ret.is_alpha_equivalent_to(
-                    rhs_ret.substitute(rhs_var, &Expr::Var(*lhs_var), var_count),
-                    text,
-                    var_count,
+                    rhs_ret.substitute(rhs_var, &Expr::Var(*lhs_var), state),
+                    state,
                 )?;
             }
 
             (lhs, rhs) => {
                 return err!(
-                    text,
+                    state.text,
                     lhs.span(),
                     rhs.span(),
                     "not alpha equivalent\n{lhs}\n{rhs}"

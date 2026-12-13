@@ -169,7 +169,7 @@ define IsZero : (Nat => *) = (compose Nat Bool * Nat.is_zero Bool.lift)
 define _ : (IsZero 0) = unit
 define _ : (Not (IsZero 3)) = not_false
 
-define Equal : ((A:*) A A   => *)           = (A x y -> ((P:(A => *)) (P x) => P y))
+define Equal      : ((A:*) A A   => *)           = (A x y -> ((P:(A => *)) (P x) => P y))
 define Equal.refl : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> px)
 define _ : (Equal Nat 3 (succ (succ (succ 0)))) = (Equal.refl Nat 3)
 define _ : (Not (Equal Nat 0 1)) = (x -> x IsZero unit)

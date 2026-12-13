@@ -20,10 +20,16 @@ define Pair : (*     *          => *)        = (A B     -> ((C:*) (A B => C) => 
 define pair : ((A:*) (B:*) A B  => Pair A B) = (_ _ a b -> (_     f          -> f a b))
 define Pair.fst : ((A:*) (B:*) (Pair A B) => A) = (A B p -> p A ((a:A) (_:B) -> a))
 define Pair.snd : ((A:*) (B:*) (Pair A B) => B) = (A B p -> p B ((_:A) (b:B) -> b))
+define Pair.flip
+: ((A:*) (B:*) (Pair A B) =>   (Pair B A))
+= (A     B     x          -> x (Pair B A) ((a:A) (b:B) -> pair B A b a))
 
 define Union       : (* *           => *)         = (A B   -> ((C:*) (A => C) (B => C) => C))
 define Union.left  : ((A:*) (B:*) A => Union A B) = (_ _ a -> (_     fa       fb       -> fa a))
 define Union.right : ((A:*) (B:*) B => Union A B) = (_ _ b -> (_     fa       fb       -> fb b))
+define Union.flip
+: ((A:*) (B:*) (Union A B) =>  (Union B A))
+= (A     B     x          -> x (Union B A) ((a:A) -> Union.right B A a) ((b:B) -> Union.left B A b))
 
 define Nat : *   = ((A:*) A (A => A) => A)
 define 0   : Nat = (_     x _        -> x)
@@ -168,8 +174,7 @@ define _ : (Or False (Not False)) = (Union.right False (Not False) not_false)
 define Iff : (* * => *) = (A B -> (And (A => B) (B => A)))
 define _ : ((A:*) (B:*) => (Iff (And A B) (And B A))) = (A B ->
     pair ((And A B) => (And B A)) ((And B A) => (And A B))
-    ((p:(And A B)) -> p (And B A) ((a:A) (b:B) -> pair B A b a))
-    ((p:(And B A)) -> p (And A B) ((b:B) (a:A) -> pair A B a b)))
+         (Pair.flip A B)          (Pair.flip B A))
 
 define IsZero : (Nat => *) = (compose Nat Bool * Nat.is_zero Bool.lift)
 define _ : (IsZero 0) = unit

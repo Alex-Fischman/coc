@@ -170,13 +170,13 @@ define _ : (IsZero 0) = unit
 define _ : (Not (IsZero 3)) = not_false
 
 define Equal : ((A:*) A A   => *)           = (A x y -> ((P:(A => *)) (P x) => P y))
-define equal : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> px)
-define _ : (Equal Nat 3 (succ (succ (succ 0)))) = (equal Nat 3)
+define Equal.refl : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> px)
+define _ : (Equal Nat 3 (succ (succ (succ 0)))) = (Equal.refl Nat 3)
 define _ : (Not (Equal Nat 0 1)) = (x -> x IsZero unit)
 
 define succ2 : (Nat => Nat) = (x A 0 1 -> x A (1 0) 1)
 # TODO: need more facts about equality
-# define _ : (Equal (Nat => Nat) succ succ2) = (equal (Nat => Nat) succ)
+# define _ : (Equal (Nat => Nat) succ succ2) = (Equal.refl (Nat => Nat) succ)
 
 # TODO: prove that (pred (succ x) = x)
 # TODO: prove that (succ (pred x) = x assuming x != 0)

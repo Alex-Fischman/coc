@@ -173,7 +173,8 @@ define _ : (Or False (Not False)) = (Union.right False (Not False) not_false)
 
 define Decidable : (* => *) = (A -> (Or A (Not A)))
 define Not.Not.intro : ((A:*) (a:A) => Not (Not A)) = (_ a -> na -> na a)
-define Not.Not.elim  : ((A:*) (Not (Not A)) (Decidable A) => A) = (A nna dec -> dec A (unit A) ((na:(Not A)) -> nna na A))
+define Not.Not.elim  : ((A:*) (Not (Not A)) (Decidable A) => A) = (A nna dec ->
+    dec A (unit A) ((na:(Not A)) -> nna na A))
 
 define Iff : (* * => *) = (A B -> (And (A => B) (B => A)))
 define iff
@@ -188,6 +189,10 @@ define _ : ((A:*) (B:*) => (Iff (Or  A B) (Or  B A))) = (A B ->
 define IsZero : (Nat => *) = (compose Nat Bool * Nat.is_zero Bool.lift)
 define _ : (IsZero 0) = unit
 define _ : (Not (IsZero 3)) = not_false
+
+define Exists : ((A:*) (P:(A => *))             => *)          = (A P      -> ((C:*) ((a:A) (P a) => C) => C))
+define exists : ((A:*) (P:(A => *)) (a:A) (P a) => Exists A P) = (A P a pa -> (_     f            -> f a pa))
+define _ : (Exists Nat IsZero) = (exists Nat IsZero 0 unit)
 
 define Equal      : ((A:*) A A   => *)           = (A x y -> ((P:(A => *)) (P x) => P y))
 define Equal.refl : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> px)

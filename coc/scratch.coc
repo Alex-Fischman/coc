@@ -165,6 +165,12 @@ define _ : (And True (Not False)) = (pair True (Not False) unit not_false)
 define _ : (Or True False) = (Union.left True False unit)
 define _ : (Or False (Not False)) = (Union.right False (Not False) not_false)
 
+define Iff : (* * => *) = (A B -> (And (A => B) (B => A)))
+define _ : ((A:*) (B:*) => (Iff (And A B) (And B A))) = (A B ->
+    pair ((And A B) => (And B A)) ((And B A) => (And A B))
+    ((p:(And A B)) -> p (And B A) ((a:A) (b:B) -> pair B A b a))
+    ((p:(And B A)) -> p (And A B) ((b:B) (a:A) -> pair A B a b)))
+
 define IsZero : (Nat => *) = (compose Nat Bool * Nat.is_zero Bool.lift)
 define _ : (IsZero 0) = unit
 define _ : (Not (IsZero 3)) = not_false

@@ -175,6 +175,9 @@ define Iff : (* * => *) = (A B -> (And (A => B) (B => A)))
 define _ : ((A:*) (B:*) => (Iff (And A B) (And B A))) = (A B ->
     pair ((And A B) => (And B A)) ((And B A) => (And A B))
          (Pair.flip A B)          (Pair.flip B A))
+define _ : ((A:*) (B:*) => (Iff (Or A B) (Or B A))) = (A B ->
+    pair ((Or A B) => (Or B A)) ((Or B A) => (Or A B))
+         (Union.flip A B)       (Union.flip B A))
 
 define IsZero : (Nat => *) = (compose Nat Bool * Nat.is_zero Bool.lift)
 define _ : (IsZero 0) = unit

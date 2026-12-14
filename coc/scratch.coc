@@ -235,6 +235,22 @@ define _ : ((n:Nat) (Even n) => Even2 n) = (_ even ->
 ))))
 
 
+define _ : ((x:Nat) => Equal Nat x (add 0 x)) = (x -> Equal.refl Nat x)
+# define _ : ((x:Nat) => Equal Nat x (add x 0)) = (x -> Equal.refl Nat x)
+
+define Nat.Induction : * = ((P:(Nat => *)) (P 0) ((k:Nat) (P k) => (P (succ k))) (n:Nat) => (P n))
+define _ : ((ni:Nat.Induction) (x:Nat) => Equal Nat x (add x 0)) = (ni ->
+    ni
+    ((x:Nat) -> Equal Nat x (add x 0))
+    (Equal.refl Nat 0)
+    ((k:Nat) (eq:(Equal Nat k (add k 0))) ->
+        # Equal Nat (succ k) (add (succ k) 0)
+        # Equal Nat (succ k) (succ (add k 0))
+        eq
+        ((j:Nat) -> Equal Nat (succ k) (succ j))
+        (Equal.refl Nat (succ k))))
+
+
 
 # define _ : ((n:Nat) (Even2 n) => Even n) = (n even2 ->
 #     even2

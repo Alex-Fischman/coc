@@ -67,6 +67,7 @@ define Option.map
 : ((A:*) (B:*) (Option A) (A => B) => Option B)
 = (A     B     x          f        -> x (Option B) (Option.none B) ((a:A) -> Option.some B (f a)))
 
+# TODO: rename "zero" to "0" everywhere
 define Nat.is_zero : (Nat => Bool) = (x -> x Bool true ((_:Bool) -> false))
 assert (Nat.is_zero 0) true
 assert (Nat.is_zero 3) false
@@ -186,6 +187,7 @@ define _ : ((A:*) (B:*) => (Iff (And A B) (And B A))) = (A B ->
 define _ : ((A:*) (B:*) => (Iff (Or  A B) (Or  B A))) = (A B ->
     iff (Or  A B) (Or  B A) (Union.flip A B) (Union.flip B A))
 
+# TODO: add underscore, lowercase the "Z"
 define IsZero : (Nat => *) = (compose Nat Bool * Nat.is_zero Bool.lift)
 define _ : (IsZero 0) = unit
 define _ : (Not (IsZero 3)) = not_false
@@ -202,6 +204,52 @@ define _ : (Not (Equal Nat 0 1)) = (x -> x IsZero unit)
 define Equal.symm : ((A:*) (x:A) (y:A) (Equal A x y) => (Equal A y x)) = (A x y eq ->
     eq ((z:A) -> Equal A z x) (Equal.refl A x))
 
+
+define Even : (Nat => *) = ((n:Nat) ->
+((C:(Nat => *)) (C 0) ((n':Nat) (C n') => (C (succ (succ n')))) => (C n)))
+
+define Even.zero : (Even 0) = (C c0 _ -> c0)
+define _         : (Even (succ 3)) = (C c0 f -> f 2 (f 0 c0))
+# define _ : (Not (Even 3)) = (even3 -> even3 )
+
+define Even2 : (Nat => *) = (n -> Exists Nat ((k:Nat) -> Equal Nat (mul k 2) n))
+define Even2.zero : (Even2 0)        = (C f -> f 0 (Equal.refl Nat 0))
+define _          : (Even2 (succ 3)) = (C f -> f 2 (Equal.refl Nat (succ 3)))
+
+define _ : ((n:Nat) (Even n) => Even2 n) = (_ even ->
+    even
+    Even2
+    Even2.zero
+    ((n:Nat) (even2:(Even2 n)) ->
+        even2
+        (Even2 (succ (succ n)))
+        ((k:Nat) (eq:(Equal Nat (mul k 2) n)) ->
+            ((C:*) (f:((k':Nat) (Equal Nat (mul k' 2) (succ (succ n))) => C)) ->
+                f
+                (succ k)
+                (
+                    eq
+                    ((x:Nat) -> Equal Nat (mul (succ k) 2) (succ (succ x)))
+                    (Equal.refl Nat (mul (succ k) 2))
+                )
+))))
+
+
+
+# define _ : ((n:Nat) (Even2 n) => Even n) = (n even2 ->
+#     even2
+#     (Even n)
+#     ((k:Nat) (eq:(Equal Nat (mul k 2) n)) ->
+#         # Even n
+# 
+#         (Nat.is_zero k)
+#         (Even n)
+#         (Even.zero)
+#         (Even.zero)
+# 
+# 
+# 
+# ))
 
 
 

@@ -302,11 +302,11 @@ fn app((lo, hi): (usize, usize), f: Expr, x: Expr) -> Expr {
     Expr::App(Span { lo, hi }, Box::new(f), Box::new(x))
 }
 #[cfg(test)]
-fn lambda((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
+fn lam((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
     Expr::Arr(Span { lo, hi }, Arr::Lam, var, Box::new(arg), Box::new(ret))
 }
 #[cfg(test)]
-fn forall((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
+fn fun((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
     Expr::Arr(Span { lo, hi }, Arr::Fun, var, Box::new(arg), Box::new(ret))
 }
 #[cfg(test)]
@@ -339,53 +339,53 @@ fn test_parse() -> Result<()> {
     {
         let f_x = app((23, 26), evar(23, 24, 0), evar(25, 26, 1));
         let f_x_y = app((22, 29), f_x, evar(27, 28, 2));
-        let lambda_y = lambda((13, 29), var(14, 15, 2), star(16, 17), f_x_y);
-        let lambda_x = lambda((7, 29), var(8, 9, 1), star(10, 11), lambda_y);
-        let lambda_f = lambda((0, 30), var(2, 3, 0), star(4, 5), lambda_x);
-        run_test_expr("((f:*) (x:*) (y:*) -> (f x y))", &lambda_f)?;
+        let lam_y = lam((13, 29), var(14, 15, 2), star(16, 17), f_x_y);
+        let lam_x = lam((7, 29), var(8, 9, 1), star(10, 11), lam_y);
+        let lam_f = lam((0, 30), var(2, 3, 0), star(4, 5), lam_x);
+        run_test_expr("((f:*) (x:*) (y:*) -> (f x y))", &lam_f)?;
     }
     run_test_expr(
         "((x:*) -> x)",
-        &lambda((0, 12), var(2, 3, 0), star(4, 5), evar(10, 11, 0)),
+        &lam((0, 12), var(2, 3, 0), star(4, 5), evar(10, 11, 0)),
     )?;
     run_test_expr(
         "((_:*) => *)",
-        &forall((0, 12), var(2, 3, 0), star(4, 5), star(10, 11)),
+        &fun((0, 12), var(2, 3, 0), star(4, 5), star(10, 11)),
     )?;
     run_test_expr(
         "((x : ((A : *) => A)) -> x)",
-        &lambda(
+        &lam(
             (0, 27),
             var(2, 3, 0),
-            forall((6, 20), var(8, 9, 1), star(12, 13), evar(18, 19, 1)),
+            fun((6, 20), var(8, 9, 1), star(12, 13), evar(18, 19, 1)),
             evar(25, 26, 0),
         ),
     )?;
     run_test_expr(
         "((T : *) => ((x : T) -> x))",
-        &forall(
+        &fun(
             (0, 27),
             var(2, 3, 0),
             star(6, 7),
-            lambda((12, 26), var(14, 15, 1), evar(18, 19, 0), evar(24, 25, 1)),
+            lam((12, 26), var(14, 15, 1), evar(18, 19, 0), evar(24, 25, 1)),
         ),
     )?;
     run_test_expr(
         "((T:*) T => T)",
-        &forall(
+        &fun(
             (0, 14),
             var(2, 3, 0),
             star(4, 5),
-            forall((7, 13), hole(7, 8), evar(7, 8, 0), evar(12, 13, 0)),
+            fun((7, 13), hole(7, 8), evar(7, 8, 0), evar(12, 13, 0)),
         ),
     )?;
     run_test_expr(
         "((T:*) x -> x)",
-        &lambda(
+        &lam(
             (0, 14),
             var(2, 3, 0),
             star(4, 5),
-            lambda((7, 13), var(7, 8, 1), ehole(7, 8), evar(12, 13, 1)),
+            lam((7, 13), var(7, 8, 1), ehole(7, 8), evar(12, 13, 1)),
         ),
     )?;
 
@@ -399,7 +399,7 @@ fn test_parse() -> Result<()> {
                 (26, 55),
                 var(33, 34, 1),
                 evar(37, 38, 0),
-                forall((41, 55), var(43, 44, 2), star(47, 48), evar(53, 54, 2)),
+                fun((41, 55), var(43, 44, 2), star(47, 48), evar(53, 54, 2)),
             ),
             assert((65, 75), evar(72, 73, 0), evar(74, 75, 1)),
         ],
@@ -413,22 +413,22 @@ fn test_parse() -> Result<()> {
                 (0, 35),
                 var(7, 11, 0),
                 star(14, 15),
-                forall(
+                fun(
                     (21, 35),
                     var(23, 24, 1),
                     star(25, 26),
-                    forall((28, 34), hole(28, 29), evar(28, 29, 1), evar(33, 34, 1)),
+                    fun((28, 34), hole(28, 29), evar(28, 29, 1), evar(33, 34, 1)),
                 ),
             ),
             define(
                 (45, 80),
                 var(52, 56, 3),
                 evar(59, 63, 0),
-                lambda(
+                lam(
                     (66, 80),
                     var(68, 69, 4),
                     star(70, 71),
-                    lambda((73, 79), var(73, 74, 5), ehole(73, 74), evar(78, 79, 5)),
+                    lam((73, 79), var(73, 74, 5), ehole(73, 74), evar(78, 79, 5)),
                 ),
             ),
             assert(

@@ -15,7 +15,7 @@ impl Expr {
                 f.free_vars(bound, out);
                 x.free_vars(bound, out);
             }
-            Expr::Fun(_, _, var, arg, ret) => {
+            Expr::Arr(_, _, var, arg, ret) => {
                 arg.free_vars(bound, out);
 
                 if let Some(index) = var.index {
@@ -56,9 +56,9 @@ impl Expr {
                 Box::new(f.substitute_(from, to, free_vars, state)),
                 Box::new(x.substitute_(from, to, free_vars, state)),
             ),
-            Expr::Fun(span, fun, var, arg, ret) => {
+            Expr::Arr(span, fun, var, arg, ret) => {
                 if var.index == Some(index) {
-                    Expr::Fun(span, fun, var, arg, ret)
+                    Expr::Arr(span, fun, var, arg, ret)
                 } else if let Some(index) = var.index
                     && free_vars.contains(&index)
                 {
@@ -68,7 +68,7 @@ impl Expr {
                     };
                     state.var_count += 1;
                     let ret = ret.substitute(var, &Expr::Var(fresh), state);
-                    Expr::Fun(
+                    Expr::Arr(
                         span,
                         fun,
                         fresh,
@@ -76,7 +76,7 @@ impl Expr {
                         Box::new(ret.substitute_(from, to, free_vars, state)),
                     )
                 } else {
-                    Expr::Fun(
+                    Expr::Arr(
                         span,
                         fun,
                         var,
@@ -136,8 +136,8 @@ impl Expr {
             }
 
             (
-                Expr::Fun(_, _, lhs_var, lhs_arg, lhs_ret),
-                Expr::Fun(_, _, rhs_var, rhs_arg, rhs_ret),
+                Expr::Arr(_, _, lhs_var, lhs_arg, lhs_ret),
+                Expr::Arr(_, _, rhs_var, rhs_arg, rhs_ret),
             ) => {
                 lhs_arg.is_alpha_equivalent_to(*rhs_arg, state)?;
                 lhs_ret.is_alpha_equivalent_to(

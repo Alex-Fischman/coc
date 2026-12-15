@@ -16,7 +16,7 @@ impl std::fmt::Display for Var {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Fun {
+pub enum Arr {
     Lambda,
     Forall,
 }
@@ -27,7 +27,7 @@ pub enum Expr {
     Star(Span),
     Var(Var),
     App(Span, Box<Expr>, Box<Expr>),
-    Fun(Span, Fun, Var, Box<Expr>, Box<Expr>),
+    Arr(Span, Arr, Var, Box<Expr>, Box<Expr>),
 }
 
 impl Expr {
@@ -36,7 +36,7 @@ impl Expr {
             Expr::Star(span)
             | Expr::Var(Var { span, .. })
             | Expr::App(span, ..)
-            | Expr::Fun(span, ..) => *span,
+            | Expr::Arr(span, ..) => *span,
         }
     }
 
@@ -45,7 +45,7 @@ impl Expr {
             Expr::Star(span)
             | Expr::Var(Var { span, .. })
             | Expr::App(span, ..)
-            | Expr::Fun(span, ..) => span,
+            | Expr::Arr(span, ..) => span,
         }
     }
 }
@@ -56,8 +56,8 @@ impl std::fmt::Display for Expr {
             Expr::Star(_) => write!(f, "*"),
             Expr::Var(var) => write!(f, "{var}"),
             Expr::App(_, f_, x) => write!(f, "({f_} {x})"),
-            Expr::Fun(_, Fun::Lambda, var, arg, ret) => write!(f, "(({var} : {arg}) -> {ret})"),
-            Expr::Fun(_, Fun::Forall, var, arg, ret) => write!(f, "(({var} : {arg}) => {ret})"),
+            Expr::Arr(_, Arr::Lambda, var, arg, ret) => write!(f, "(({var} : {arg}) -> {ret})"),
+            Expr::Arr(_, Arr::Forall, var, arg, ret) => write!(f, "(({var} : {arg}) => {ret})"),
         }
     }
 }
@@ -129,13 +129,13 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
                 match sexp {
                     Sexp::Atom(span) if span.to_str(state.text) == "->" => {
                         for binding in tail {
-                            binding_sexps.push((Fun::Lambda, binding));
+                            binding_sexps.push((Arr::Lambda, binding));
                         }
                         tail = Vec::new();
                     }
                     Sexp::Atom(span) if span.to_str(state.text) == "=>" => {
                         for binding in tail {
-                            binding_sexps.push((Fun::Forall, binding));
+                            binding_sexps.push((Arr::Forall, binding));
                         }
                         tail = Vec::new();
                     }
@@ -155,14 +155,14 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
             let mut bindings = Vec::new();
             for (fun, binding) in binding_sexps {
                 let (span, var, arg) = match (fun, binding) {
-                    (Fun::Lambda, Sexp::Atom(span)) => {
+                    (Arr::Lambda, Sexp::Atom(span)) => {
                         (span, state.var(span), Expr::Var(state.hole(span)))
                     }
-                    (Fun::Forall, Sexp::Atom(span)) => {
+                    (Arr::Forall, Sexp::Atom(span)) => {
                         (span, state.hole(span), parse_expr(Sexp::Atom(span), state)?)
                     }
-                    (Fun::Lambda, Sexp::List(span, list)) => parse_binding(span, list, state)?,
-                    (Fun::Forall, Sexp::List(span, list)) => {
+                    (Arr::Lambda, Sexp::List(span, list)) => parse_binding(span, list, state)?,
+                    (Arr::Forall, Sexp::List(span, list)) => {
                         if list.len() == 3 && list[1].span().to_str(state.text) == ":" {
                             parse_binding(span, list, state)?
                         } else {
@@ -191,7 +191,7 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
 
             for (fun, binding_span, var, arg) in bindings.into_iter().rev() {
                 let span = binding_span.through(expr.span());
-                expr = Expr::Fun(span, fun, var, Box::new(arg), Box::new(expr));
+                expr = Expr::Arr(span, fun, var, Box::new(arg), Box::new(expr));
                 state.pop_var(var);
             }
 
@@ -303,9 +303,9 @@ fn app((lo, hi): (usize, usize), f: Expr, x: Expr) -> Expr {
 }
 #[cfg(test)]
 fn lambda((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
-    Expr::Fun(
+    Expr::Arr(
         Span { lo, hi },
-        Fun::Lambda,
+        Arr::Lambda,
         var,
         Box::new(arg),
         Box::new(ret),
@@ -313,9 +313,9 @@ fn lambda((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
 }
 #[cfg(test)]
 fn forall((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
-    Expr::Fun(
+    Expr::Arr(
         Span { lo, hi },
-        Fun::Forall,
+        Arr::Forall,
         var,
         Box::new(arg),
         Box::new(ret),

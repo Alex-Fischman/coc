@@ -196,10 +196,14 @@ define Exists : ((A:*) (P:(A => *))             => *)          = (A P      -> ((
 define exists : ((A:*) (P:(A => *)) (a:A) (P a) => Exists A P) = (A P a pa -> (_     f            -> f a pa))
 define _ : (Exists Nat IsZero) = (exists Nat IsZero 0 unit)
 
+define Forall : ((A:*) (P:(A => *)) => *) = (A P -> ((a:A) => P a))
+define _ : (Forall Nat ((x:Nat) -> ((IsZero x) => (IsZero x)))) = (x -> unit (IsZero x))
+
 define Equal      : ((A:*) A A   => *)           = (A x y -> ((P:(A => *)) (P x) => P y))
 define Equal.refl : ((A:*) (x:A) => Equal A x x) = (_ _   -> _             px    -> px)
 define _ : (Equal Nat 3 (succ (succ (succ 0)))) = (Equal.refl Nat 3)
 define _ : (Not (Equal Nat 0 1)) = (x -> x IsZero unit)
+define _ : (Forall Nat ((x:Nat) -> ((Equal Nat 0 x) => (IsZero x)))) = (x eq -> eq IsZero unit)
 
 define Equal.symm : ((A:*) (x:A) (y:A) (Equal A x y) => (Equal A y x)) = (A x y eq ->
     eq ((z:A) -> Equal A z x) (Equal.refl A x))

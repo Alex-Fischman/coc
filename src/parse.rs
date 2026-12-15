@@ -145,16 +145,16 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
 
             match &binding_sexps[..] {
                 [] => {}
-                [(fun, _), tail @ ..] => {
-                    if tail.iter().any(|(fun_, _)| fun != fun_) {
+                [(arr, _), tail @ ..] => {
+                    if tail.iter().any(|(arr_, _)| arr != arr_) {
                         return err!(state.text, span, "found different arrow types in one list");
                     }
                 }
             }
 
             let mut bindings = Vec::new();
-            for (fun, binding) in binding_sexps {
-                let (span, var, arg) = match (fun, binding) {
+            for (arr, binding) in binding_sexps {
+                let (span, var, arg) = match (arr, binding) {
                     (Arr::Lam, Sexp::Atom(span)) => {
                         (span, state.var(span), Expr::Var(state.hole(span)))
                     }
@@ -172,7 +172,7 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
                     }
                 };
 
-                bindings.push((fun, span, var, arg));
+                bindings.push((arr, span, var, arg));
                 state.push_var(var);
             }
 
@@ -189,9 +189,9 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
                 })
                 .unwrap_or_else(|| err!(state.text, span, "expected expression"))?;
 
-            for (fun, binding_span, var, arg) in bindings.into_iter().rev() {
+            for (arr, binding_span, var, arg) in bindings.into_iter().rev() {
                 let span = binding_span.through(expr.span());
-                expr = Expr::Arr(span, fun, var, Box::new(arg), Box::new(expr));
+                expr = Expr::Arr(span, arr, var, Box::new(arg), Box::new(expr));
                 state.pop_var(var);
             }
 

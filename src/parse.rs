@@ -17,8 +17,8 @@ impl std::fmt::Display for Var {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Arr {
-    Lambda,
-    Forall,
+    Lam,
+    Fun,
 }
 
 #[must_use]
@@ -56,8 +56,8 @@ impl std::fmt::Display for Expr {
             Expr::Star(_) => write!(f, "*"),
             Expr::Var(var) => write!(f, "{var}"),
             Expr::App(_, f_, x) => write!(f, "({f_} {x})"),
-            Expr::Arr(_, Arr::Lambda, var, arg, ret) => write!(f, "(({var} : {arg}) -> {ret})"),
-            Expr::Arr(_, Arr::Forall, var, arg, ret) => write!(f, "(({var} : {arg}) => {ret})"),
+            Expr::Arr(_, Arr::Lam, var, arg, ret) => write!(f, "(({var} : {arg}) -> {ret})"),
+            Expr::Arr(_, Arr::Fun, var, arg, ret) => write!(f, "(({var} : {arg}) => {ret})"),
         }
     }
 }
@@ -129,13 +129,13 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
                 match sexp {
                     Sexp::Atom(span) if span.to_str(state.text) == "->" => {
                         for binding in tail {
-                            binding_sexps.push((Arr::Lambda, binding));
+                            binding_sexps.push((Arr::Lam, binding));
                         }
                         tail = Vec::new();
                     }
                     Sexp::Atom(span) if span.to_str(state.text) == "=>" => {
                         for binding in tail {
-                            binding_sexps.push((Arr::Forall, binding));
+                            binding_sexps.push((Arr::Fun, binding));
                         }
                         tail = Vec::new();
                     }
@@ -155,14 +155,14 @@ pub fn parse_expr(sexp: Sexp, state: &mut State) -> Result<Expr> {
             let mut bindings = Vec::new();
             for (fun, binding) in binding_sexps {
                 let (span, var, arg) = match (fun, binding) {
-                    (Arr::Lambda, Sexp::Atom(span)) => {
+                    (Arr::Lam, Sexp::Atom(span)) => {
                         (span, state.var(span), Expr::Var(state.hole(span)))
                     }
-                    (Arr::Forall, Sexp::Atom(span)) => {
+                    (Arr::Fun, Sexp::Atom(span)) => {
                         (span, state.hole(span), parse_expr(Sexp::Atom(span), state)?)
                     }
-                    (Arr::Lambda, Sexp::List(span, list)) => parse_binding(span, list, state)?,
-                    (Arr::Forall, Sexp::List(span, list)) => {
+                    (Arr::Lam, Sexp::List(span, list)) => parse_binding(span, list, state)?,
+                    (Arr::Fun, Sexp::List(span, list)) => {
                         if list.len() == 3 && list[1].span().to_str(state.text) == ":" {
                             parse_binding(span, list, state)?
                         } else {
@@ -303,23 +303,11 @@ fn app((lo, hi): (usize, usize), f: Expr, x: Expr) -> Expr {
 }
 #[cfg(test)]
 fn lambda((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
-    Expr::Arr(
-        Span { lo, hi },
-        Arr::Lambda,
-        var,
-        Box::new(arg),
-        Box::new(ret),
-    )
+    Expr::Arr(Span { lo, hi }, Arr::Lam, var, Box::new(arg), Box::new(ret))
 }
 #[cfg(test)]
 fn forall((lo, hi): (usize, usize), var: Var, arg: Expr, ret: Expr) -> Expr {
-    Expr::Arr(
-        Span { lo, hi },
-        Arr::Forall,
-        var,
-        Box::new(arg),
-        Box::new(ret),
-    )
+    Expr::Arr(Span { lo, hi }, Arr::Fun, var, Box::new(arg), Box::new(ret))
 }
 #[cfg(test)]
 fn define((lo, hi): (usize, usize), var: Var, typ: Expr, val: Expr) -> Action {

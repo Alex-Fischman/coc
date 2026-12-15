@@ -8,7 +8,7 @@ impl Expr {
             Expr::App(span, f, x) => {
                 let f = f.beta_reduce(state)?;
                 let x = x.beta_reduce(state)?;
-                if let Expr::Arr(_, Arr::Lambda, var, _arg, ret) = f {
+                if let Expr::Arr(_, Arr::Lam, var, _arg, ret) = f {
                     ret.substitute(var, &x, state).beta_reduce(state)?
                 } else {
                     Expr::App(*span, Box::new(f), Box::new(x))
@@ -59,20 +59,20 @@ impl Expr {
             Expr::App(span, f, x) => {
                 let f_type = f.infer_type_(state)?;
                 let x_type = x.clone().infer_type_(state)?;
-                if let Expr::Arr(_, Arr::Forall, var, arg, ret) = f_type {
+                if let Expr::Arr(_, Arr::Fun, var, arg, ret) = f_type {
                     arg.is_alpha_equivalent_to(x_type, state)?;
                     ret.substitute(var, &x, state).beta_reduce(state)?
                 } else {
                     Expr::App(span, Box::new(f_type), Box::new(x_type))
                 }
             }
-            Expr::Arr(span, Arr::Lambda, var, arg, ret) => {
+            Expr::Arr(span, Arr::Lam, var, arg, ret) => {
                 state.push_type(var, *arg.clone());
                 let ret_type = ret.infer_type_(state)?;
                 state.pop_type(var);
-                Expr::Arr(span, Arr::Forall, var, arg, Box::new(ret_type))
+                Expr::Arr(span, Arr::Fun, var, arg, Box::new(ret_type))
             }
-            Expr::Arr(_, Arr::Forall, var, arg, ret) => {
+            Expr::Arr(_, Arr::Fun, var, arg, ret) => {
                 state.push_type(var, *arg);
                 let ret_type = ret.infer_type_(state)?;
                 state.pop_type(var);
@@ -149,13 +149,13 @@ impl Expr {
                     Expr::App(span, f, x)
                 }
             }
-            Expr::Arr(span, Arr::Lambda, var, arg, ret) => {
-                if let Expr::Arr(_, Arr::Forall, declared_var, declared_arg, declared_ret_type) =
+            Expr::Arr(span, Arr::Lam, var, arg, ret) => {
+                if let Expr::Arr(_, Arr::Fun, declared_var, declared_arg, declared_ret_type) =
                     declared_type
                 {
                     Expr::Arr(
                         span,
-                        Arr::Lambda,
+                        Arr::Lam,
                         var,
                         Box::new(arg.fill_holes_using_value(declared_arg, state)),
                         Box::new(ret.fill_holes_using_type(
@@ -168,12 +168,12 @@ impl Expr {
                         )),
                     )
                 } else {
-                    Expr::Arr(span, Arr::Lambda, var, arg, ret)
+                    Expr::Arr(span, Arr::Lam, var, arg, ret)
                 }
             }
-            Expr::Arr(span, Arr::Forall, var, arg, ret) => Expr::Arr(
+            Expr::Arr(span, Arr::Fun, var, arg, ret) => Expr::Arr(
                 span,
-                Arr::Forall,
+                Arr::Fun,
                 var,
                 arg,
                 Box::new(ret.fill_holes_using_type(declared_type, state)),

@@ -14,9 +14,9 @@ impl Expr {
                     Expr::App(*span, Box::new(f), Box::new(x))
                 }
             }
-            Expr::Arr(span, fun, var, arg, ret) => Expr::Arr(
+            Expr::Arr(span, arr, var, arg, ret) => Expr::Arr(
                 *span,
-                *fun,
+                *arr,
                 *var,
                 Box::new(arg.beta_reduce(state)?),
                 Box::new(ret.beta_reduce(state)?),
@@ -106,14 +106,14 @@ impl Expr {
                     Expr::App(span, f, x)
                 }
             }
-            Expr::Arr(span, fun, var, arg, ret) => {
-                if let Expr::Arr(_, declared_fun, declared_var, declared_arg, declared_ret) =
+            Expr::Arr(span, arr, var, arg, ret) => {
+                if let Expr::Arr(_, declared_arr, declared_var, declared_arg, declared_ret) =
                     declared_value
-                    && fun == *declared_fun
+                    && arr == *declared_arr
                 {
                     Expr::Arr(
                         span,
-                        fun,
+                        arr,
                         var,
                         Box::new(arg.fill_holes_using_value(declared_arg, state)),
                         Box::new(
@@ -128,7 +128,7 @@ impl Expr {
                         ),
                     )
                 } else {
-                    Expr::Arr(span, fun, var, arg, ret)
+                    Expr::Arr(span, arr, var, arg, ret)
                 }
             }
         }
